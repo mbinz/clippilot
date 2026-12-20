@@ -25,8 +25,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   intent, per-side full screen, hide clip gone; 1383 tests)
 - [ ] **Board trim** next: **mockup ready for review** (`mockups/board-trim.html`: watch / swap / reorder on the real
   Arrifana cut), then slices — [spec](docs/specs/board-views.md#bt1--removal-slice-first-before-anything-new)
-- [ ] **Agent fixes** AF1 story order — `weak_opener` draft warning + drafting rules on scene order; **specced, ready
-  for the implementer** — [spec](docs/specs/agent-fixes.md)
+- [x] **Agent fixes** AF1 story order — done 2026-12-20: `weak_opener` draft warning + drafting rule on scene order
+  (skill); fires on Arrifana's Beach day only — [spec](docs/specs/agent-fixes.md)
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar
   group; re-draft untouched panels on request — grill/spec per item
 - [ ] **Odeceixe end to end** — brief → draft → board on `~/Video/ClipPilot Odeceixe`; proves the loop on a second

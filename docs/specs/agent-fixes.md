@@ -6,6 +6,11 @@ similar group, re-draft of untouched panels (each grilled / specced when it's ne
 
 ## AF1 — Story order, not recording order
 
+**Result (2026-12-20):** done — `weak_opener` in `rules.ts` (10 tests), the two skill blocks in
+`~/.claude/skills/clippilot/SKILL.md`; 1393 tests. On a copy of Arrifana the AI original draft (cut 1) gets one
+`weak_opener`, for Beach day, with alternatives 225, 246, 197, 204, 217 — 246 is the wide the user moved to the front.
+Alternative order changed during the build (see Part 1). Next real check: Odeceixe end to end.
+
 **Why.** The user's most frequent board edit on Arrifana was moving panels (~40 moves). The user's diagnosis: "the
 original was basically just chronological order, but I also have establishing shots that I took later in the day."
 The drafting instructions say nothing about order, and `moments list` returns rows in recording order, so Claude drafts
@@ -39,8 +44,10 @@ In `src/core/storyboard/rules.ts`, next to `shaky_alternative` / `shaky_kept` / 
 - Warn only when the scene's event has at least one moment with `role: 'establishing'` that is not rejected (the moments
   passed in are already without hidden clips / rejected rows, but check `status !== 'rejected'` as the shaky rule does).
 - Warning: `{panel: {scene: N, panel: 1}, moment_id, type: 'weak_opener', message, alternatives}`.
-  - `alternatives` = the event's establishing moments, at most 5, ordered: ★ (`user_tier ?? tier` = hero) first, then
-    those already used in this scene (moving one up is the cheapest fix), then by id.
+  - `alternatives` = the event's establishing moments **not used in another scene of the draft**, at most 5, ordered:
+    those already used in this scene first (moving one up is the cheapest fix), then ★ (`user_tier ?? tier` = hero),
+    then by id. (Changed during the build: ★ first pushed the scene's own wides out of the top 5 on Arrifana, and
+    "Beach day" shares its event with "Cliffs", whose wides were offered.)
   - `message` e.g. `Scene 2 opens with a reaction close shot (moment 272); the event has establishing shots 246, 225 —
     open with one (it may be from any time of day) or keep it on purpose`.
 - `RuleMoment` gains `event_id?: number | null` and `shot: string | null` (optional where needed so existing test

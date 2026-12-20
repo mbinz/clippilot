@@ -138,10 +138,17 @@ describe('draftWarnings - weak opener', () => {
     expect(w[0]).toMatchObject({ type: 'weak_opener', alternatives: [3] });
   });
 
-  it('stars first, then those used in the scene, then by id; at most 5', () => {
+  it('those used in the scene first, then stars, then by id; at most 5', () => {
     const ms = [weak(1), est(10), est(11), est(12, { user_tier: 'hero' }), est(13), est(14), est(15), est(16), mo(9)];
     const w = draftWarnings(draft(1, 14, 9), ms, null);
-    expect(w[0]!.alternatives).toEqual([12, 14, 10, 11, 13]);
+    expect(w[0]!.alternatives).toEqual([14, 12, 10, 11, 13]);
+  });
+
+  it('establishing moments used in another scene of the draft are not offered (and alone are no reason to warn)', () => {
+    const ms = [est(1), weak(2), est(3), est(4, { user_tier: 'hero' })];
+    const w = draftWarnings(scenes({ panels: [1, 4] }, { panels: [2, 3] }), ms, null);
+    expect(w).toEqual([expect.objectContaining({ panel: { scene: 2, panel: 1 }, type: 'weak_opener', alternatives: [3] })]);
+    expect(draftWarnings(scenes({ panels: [1] }, { panels: [2] }), [est(1), weak(2)], null)).toEqual([]);
   });
 
   it('first panel gap or candidates -> none', () => {

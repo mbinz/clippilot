@@ -88,10 +88,12 @@ export function draftWarnings(draft: Draft, moments: RuleMoment[], brief: Brief 
     if (!opener || !isWeakOpener(opener)) return;
     const eventId = scene.event_id ?? opener.event_id ?? null;
     if (eventId === null) return;
-    const used = new Set(scene.panels.flatMap((p) => (p.moment_id === undefined ? [] : [p.moment_id])));
-    const rank = (m: RuleMoment): number => (isStar(m) ? 0 : used.has(m.id) ? 1 : 2);
+    const idsOf = (s: Draft['scenes'][number]) => s.panels.flatMap((p) => (p.moment_id === undefined ? [] : [p.moment_id]));
+    const used = new Set(idsOf(scene));
+    const elsewhere = new Set(draft.scenes.filter((_, j) => j !== si).flatMap(idsOf));
+    const rank = (m: RuleMoment): number => (used.has(m.id) ? 0 : isStar(m) ? 1 : 2);
     const establishing = moments
-      .filter((o) => o.event_id === eventId && o.role === 'establishing' && o.status !== 'rejected')
+      .filter((o) => o.event_id === eventId && o.role === 'establishing' && o.status !== 'rejected' && !elsewhere.has(o.id))
       .sort((a, b) => rank(a) - rank(b) || a.id - b.id);
     if (!establishing.length) return;
     const alternatives = establishing.slice(0, 5).map((o) => o.id);
