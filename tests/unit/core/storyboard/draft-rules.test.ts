@@ -5,7 +5,7 @@ import { DraftValidationError, type Draft } from '../../../../src/core/storyboar
 import { HighlightRepository } from '../../../../src/db/repositories/highlight.repository.js';
 
 const mo = (id: number, o: Partial<RuleMoment> = {}): RuleMoment => ({
-  id, status: 'proposed', look_group: null, tier: 'solid', user_tier: null, role: 'detail', start_sec: 0, end_sec: 4, speed: 1,
+  id, status: 'proposed', look_group: null, tier: 'solid', user_tier: null, role: 'detail', event_id: 1, shot: 'medium', start_sec: 0, end_sec: 4, speed: 1,
   speech: null, jitter: { score: 0.2, band: 'locked' }, motion: { camera: 0, change: 0 }, shakes: [], ...o,
 });
 const shaky = { score: 3, band: 'shaky' as const };
@@ -95,6 +95,72 @@ describe('draftWarnings - too long', () => {
     expect(draftWarnings(draft(1), [mo(1, { end_sec: 15, motion: { camera: 2, change: 0 } })], null)).toEqual([]);
     expect(draftWarnings(draft(1), [mo(1, { end_sec: 15, motion: { camera: 1.9, change: 0.029 } })], null)).toHaveLength(1);
     expect(draftWarnings(draft(1), [mo(1, { end_sec: 25, role: 'action' })], null)).toHaveLength(1);
+  });
+});
+
+const est = (id: number, o: Partial<RuleMoment> = {}) => mo(id, { role: 'establishing', shot: 'wide', ...o });
+const weak = (id: number, o: Partial<RuleMoment> = {}) => mo(id, { role: 'reaction', shot: 'close', ...o });
+const scenes = (...s: { event_id?: number; panels: (number | 'gap' | 'cand')[] }[]): Draft => ({
+  scenes: s.map((x, i) => ({
+    name: `S${i + 1}`, ...(x.event_id === undefined ? {} : { event_id: x.event_id }),
+    panels: x.panels.map((p) => p === 'gap' ? { intent: 'gap' } : p === 'cand' ? { intent: 'c', candidates: [1, 2] } : { intent: 'p', moment_id: p }),
+  })),
+});
+
+describe('draftWarnings - weak opener', () => {
+  it('beach-day shape: weak opener, event has establishing moments (one in the scene last, one unused) -> alternatives, in-scene first', () => {
+    const w = draftWarnings(draft(1, 2, 3), [weak(1), mo(2), est(3), est(2 + 100)], null);
+    const opener = w.filter((x) => x.type === 'weak_opener');
+    expect(opener).toEqual([expect.objectContaining({ panel: { scene: 1, panel: 1 }, moment_id: 1, type: 'weak_opener', alternatives: [3, 102] })]);
+    expect(opener[0]!.message).toMatch(/Scene 1 opens with a reaction close shot \(moment 1\).*3, 102/);
+  });
+
+  it('opener establishing/wide or action/medium -> none; action/close -> warning (shot)', () => {
+    expect(draftWarnings(draft(1), [est(1), est(2)], null)).toEqual([]);
+    expect(draftWarnings(draft(1), [mo(1, { role: 'action', shot: 'medium' }), est(2)], null)).toEqual([]);
+    const w = draftWarnings(draft(1), [mo(1, { role: 'action', shot: 'close' }), est(2)], null);
+    expect(w).toEqual([expect.objectContaining({ type: 'weak_opener', alternatives: [2] })]);
+  });
+
+  it('role detail is weak, shot detail is weak', () => {
+    expect(draftWarnings(draft(1), [mo(1, { role: 'detail', shot: 'medium' }), est(2)], null)).toHaveLength(1);
+    expect(draftWarnings(draft(1), [mo(1, { role: 'action', shot: 'detail' }), est(2)], null)).toHaveLength(1);
+  });
+
+  it('weak opener but no establishing moment in the event -> none', () => {
+    expect(draftWarnings(draft(1), [weak(1), mo(2)], null)).toEqual([]);
+  });
+
+  it('establishing moments of another event do not count; a rejected one is neither reason nor alternative', () => {
+    expect(draftWarnings(draft(1), [weak(1), est(2, { event_id: 2 })], null)).toEqual([]);
+    expect(draftWarnings(draft(1), [weak(1), est(2, { status: 'rejected' })], null)).toEqual([]);
+    const w = draftWarnings(draft(1), [weak(1), est(2, { status: 'rejected' }), est(3)], null);
+    expect(w[0]).toMatchObject({ type: 'weak_opener', alternatives: [3] });
+  });
+
+  it('stars first, then those used in the scene, then by id; at most 5', () => {
+    const ms = [weak(1), est(10), est(11), est(12, { user_tier: 'hero' }), est(13), est(14), est(15), est(16), mo(9)];
+    const w = draftWarnings(draft(1, 14, 9), ms, null);
+    expect(w[0]!.alternatives).toEqual([12, 14, 10, 11, 13]);
+  });
+
+  it('first panel gap or candidates -> none', () => {
+    const ms = [weak(1), est(2)];
+    expect(draftWarnings(scenes({ panels: ['gap', 1] }), ms, null)).toEqual([]);
+    expect(draftWarnings(scenes({ panels: ['cand', 1] }), ms, null)).toEqual([]);
+  });
+
+  it('scene without event_id uses the first filled moment event; scene event_id wins when set', () => {
+    const ms = [weak(1, { event_id: 5 }), est(2, { event_id: 5 }), est(3, { event_id: 6 })];
+    expect(draftWarnings(scenes({ panels: [1] }), ms, null)).toEqual([expect.objectContaining({ type: 'weak_opener', alternatives: [2] })]);
+    expect(draftWarnings(scenes({ event_id: 6, panels: [1] }), ms, null)).toEqual([expect.objectContaining({ type: 'weak_opener', alternatives: [3] })]);
+    expect(draftWarnings(scenes({ panels: [1] }), [weak(1, { event_id: null }), est(2, { event_id: null })], null)).toEqual([]);
+  });
+
+  it('several scenes: each judged on its own with the right scene number', () => {
+    const ms = [est(1), weak(2), weak(3, { event_id: 2 }), est(4, { event_id: 2 }), weak(5, { event_id: 3 })];
+    const w = draftWarnings(scenes({ panels: [1, 2] }, { panels: [3] }, { panels: [5] }), ms, null);
+    expect(w).toEqual([expect.objectContaining({ panel: { scene: 2, panel: 1 }, moment_id: 3, type: 'weak_opener', alternatives: [4] })]);
   });
 });
 

@@ -9,6 +9,9 @@ export interface RuleMoment {
   tier: string;
   user_tier: string | null;
   role: string | null;
+  /** Event the moment belongs to (`weak_opener`); absent / null = none. */
+  event_id?: number | null;
+  shot?: string | null;
   start_sec: number;
   end_sec: number;
   speed: number;
@@ -18,7 +21,7 @@ export interface RuleMoment {
   shakes: { confidence: string }[] | null;
 }
 
-export type DraftWarningType = 'shaky_alternative' | 'shaky_kept' | 'too_long';
+export type DraftWarningType = 'shaky_alternative' | 'shaky_kept' | 'too_long' | 'weak_opener';
 
 export interface DraftWarning {
   /** 1-based scene and panel number in the draft. */
@@ -26,7 +29,7 @@ export interface DraftWarning {
   moment_id: number;
   type: DraftWarningType;
   message: string;
-  /** Calmer moments of the same look group (`shaky_alternative`). */
+  /** Calmer moments of the same look group (`shaky_alternative`); establishing moments of the event (`weak_opener`). */
   alternatives?: number[];
 }
 
@@ -40,6 +43,8 @@ const ACTION_CAMERA = 2;
 const isShaky = (m: RuleMoment): boolean => m.jitter?.band === 'shaky';
 const isStar = (m: RuleMoment): boolean => (m.user_tier ?? m.tier) === 'hero';
 const hasHighShake = (m: RuleMoment): boolean => !!m.shakes?.some((k) => k.confidence === 'high');
+const isWeakOpener = (m: RuleMoment): boolean =>
+  m.role === 'reaction' || m.role === 'detail' || m.shot === 'close' || m.shot === 'detail';
 const isAction = (m: RuleMoment): boolean => m.role === 'action'
   || (m.motion?.change ?? 0) >= ACTION_CHANGE || (m.motion?.camera ?? 0) >= ACTION_CAMERA;
 
@@ -77,5 +82,25 @@ export function draftWarnings(draft: Draft, moments: RuleMoment[], brief: Brief 
       add('too_long', `Moment ${m.id} plays ${Math.round(played * 10) / 10} s (limit ${limit} s${exempt ? '' : `; ${MAX_PLAYED_SEC_ACTION} s with speech or action`})`);
     }
   }));
+  draft.scenes.forEach((scene, si) => {
+    const first = scene.panels[0];
+    const opener = first?.moment_id === undefined ? undefined : byId.get(first.moment_id);
+    if (!opener || !isWeakOpener(opener)) return;
+    const eventId = scene.event_id ?? opener.event_id ?? null;
+    if (eventId === null) return;
+    const used = new Set(scene.panels.flatMap((p) => (p.moment_id === undefined ? [] : [p.moment_id])));
+    const rank = (m: RuleMoment): number => (isStar(m) ? 0 : used.has(m.id) ? 1 : 2);
+    const establishing = moments
+      .filter((o) => o.event_id === eventId && o.role === 'establishing' && o.status !== 'rejected')
+      .sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+    if (!establishing.length) return;
+    const alternatives = establishing.slice(0, 5).map((o) => o.id);
+    const what = [opener.role === 'reaction' || opener.role === 'detail' ? opener.role : null, opener.shot === 'close' || opener.shot === 'detail' ? opener.shot : null]
+      .filter((x) => x !== null).join(' ');
+    warnings.push({
+      panel: { scene: si + 1, panel: 1 }, moment_id: opener.id, type: 'weak_opener', alternatives,
+      message: `Scene ${si + 1} opens with a ${what} shot (moment ${opener.id}); the event has establishing shots ${alternatives.join(', ')} — open with one (it may be from any time of day) or keep it on purpose`,
+    });
+  });
   return warnings;
 }
