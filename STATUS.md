@@ -29,8 +29,10 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   (skill); fires on Arrifana's Beach day only — [spec](docs/specs/agent-fixes.md)
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar
   group; re-draft untouched panels on request — grill/spec per item
-- [ ] **Odeceixe end to end** — brief → draft → board on `~/Video/ClipPilot Odeceixe`; proves the loop on a second
-  project before more board work
+- [ ] **Lissabon end to end** (replaces Odeceixe, 2026-12-20) — fresh, never-reviewed material: `~/Video/ClipPilot
+  Lissabon` (151 clips, 4 events) → brief → draft → board → Resolve; proves the loop on a second project before more
+  board work. Count the panel moves the user still makes. Ingested + analysed 2026-12-20: 151 clips, 178 moments, 4 events
+  (Stadt 78, Aquarium 63, Creperie 22, Kirchenumzug 15), 0 errors; look groups: Kirchenumzug is one group of 14. Next: brief
 - [x] **Similar moments** SM1 look fingerprints in `analyze` (SigLIP, 0.24 s/moment) + SM2 drawer ranking — done
   2026-11-25; Arrifana (180) + Odeceixe (19) fingerprinted
 - [x] **Similar moments** SM3 look groups everywhere (pool, `slotFor`, draft rule, critic) — done 2026-11-25;
@@ -68,6 +70,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [ ] **Phone review** — Mac as server via Tailscale
 
 ### Cleanup (any gap)
+- [ ] **Bug:** `analyze` on a fresh project skips look fingerprints — `needsLook` is decided before the Gemini step
+  creates moments (`src/cli/commands/analyze.ts:113`); workaround: run `analyze` again (no AI calls). Found on Lissabon
 - [ ] Dead S1 motion code
 - [ ] `npm run typecheck` doesn't cover `web/` (BT1 checked it by hand with `tsc -p web/tsconfig.json --noUnusedLocals`)
 - [ ] clippilot skill docs: add `moment add` / `moment describe` (skills live in `~/.claude/skills/`, see L0)
