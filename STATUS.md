@@ -21,9 +21,9 @@ story critic, review loop. Board editing BE1–BE5 built (1451 tests). Post-prod
 Order agreed 2026-12-20. Each line: theme — what — spec.
 
 ### Now
-- [ ] **Board trim** — cut the board to watch / swap / reorder: removal slice first (pool, seen, ghost, create moment,
-  descriptions, speed, intent, per-side full screen, hide clip), then a **new mockup** (the 2026-11-27 one is
-  superseded), then slices — [spec](docs/specs/board-views.md)
+- [ ] **Board trim** BT1 removal slice (pool, seen, ghost, create moment, descriptions, speed, intent, per-side full
+  screen, hide clip) — **specced, ready for the implementer**; then a **new mockup** (the 2026-11-27 one is
+  superseded), then slices — [spec](docs/specs/board-views.md#bt1--removal-slice-first-before-anything-new)
 - [ ] **Agent fixes** — story order ≠ recording order (draft rules); usability triage `usable | fixable | unusable` in
   `analyze`; ★ as a rule within a similar group; re-draft untouched panels on request — grill/spec per item
 - [ ] **Odeceixe end to end** — brief → draft → board on `~/Video/ClipPilot Odeceixe`; proves the loop on a second

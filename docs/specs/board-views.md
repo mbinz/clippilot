@@ -1,6 +1,6 @@
 # Board trim — watch, swap, reorder
 
-Status: **grilled 2026-12-20, new mockup next.** Replaces the 2026-11-27 "board views lock-in" outcome (its mockup
+Status: **grilled 2026-12-20; BT1 (removal) specced, new mockup after it.** Replaces the 2026-11-27 "board views lock-in" outcome (its mockup
 `mockups/board-views.html` assumed a pool and is superseded). No slices yet except the removal slice sketch below; the
 rest gets written after the new mockup is approved. "Board fixes, part 3" (critic findings on the board) is dropped.
 
@@ -75,18 +75,72 @@ panels, BE1) is for orientation and jumping to a panel.
 - **★ as a rule** within a similar group in the draft rule / `slotFor`.
 - **Re-draft untouched panels** on request (protected changes stay).
 
-## Removal slice (first, before anything new)
+## BT1 — Removal slice (first, before anything new)
 
-Take out what's listed under "Out of the board", keeping every remaining edit on the existing logged routes. Rough
-touch points (to be confirmed when the slice is written):
-- `web/src/components/board/MomentPool.tsx`, `web/src/board/pool.ts` (pool, `poolMark` / `poolSort` / `onlyNew`,
-  `ghostSlot`, `otherInEvent`).
-- `web/src/board/newmoment.ts` (BE4 create a moment) and its UI.
-- `web/src/board/drawer.ts` dead helpers (`storyLink`, `optionList`, `otherOptions`, `decisionFor`, `panelPosition`)
-  and `DrawerPlayer.tsx` if nothing uses it after the trim.
-- `web/src/board/fullscreen.ts`: drop the per-side mode, keep both-sides `F`.
-- Seen tracking, speed / intent / describe controls in `PanelView.tsx` and `MomentTile.tsx`.
-- Server routes stay (the CLI and agent use them); only the board stops calling them.
+Pure removal: the board loses everything under "Out of the board"; nothing new is built. Server routes and CLI verbs
+stay (the agent uses them, e.g. `moment add`, `moment describe`, `cut hide-clip`, `moments/:id/seen`); only the board
+stops calling them. Every remaining edit keeps going through the existing logged routes (one undo step each).
+
+**What stays working (the three verbs, as built today)**
+- Watch: `PreviewModal` (scene / whole cut), toolbar, scene selector, panel grid.
+- Swap: panel view two-up, candidate row, Use this / Enter, swap-back, ★ / 👎 (and un-👎 of a moment shown there),
+  coarse trim on the clip timeline, `F` both-sides full screen, ⋯ menu with **Show in Finder** and delete panel.
+- Reorder: drag panels between slots and onto scenes, delete panels / scenes, "N to choose" jump, CHOOSE panels.
+- **Adding a shot without the pool:** click an insert slot → empty panel → its panel view; `candidateRow` already
+  offers the scene event's unused moments, ★ first, nearest in recording time (tested in `board-panelview.test.ts`).
+  Dragging the right-hand player onto a slot / panel keeps working (`text/plain` moment drag).
+- Speed and intent stay **visible** read-only (🐢 badge and intent line on the panel tile; preview plays at moment speed).
+
+**Remove — UI** (`web/src/components/board/`)
+- `MomentPool.tsx` and its mount in `BoardView.tsx`.
+- Placement / ghost: `PlacementView.tsx`; in `BoardView.tsx` the `open.kind === 'place'` state, `poolClick`,
+  `ghostOnPanel`, `placementScene` / `ghostSlot` use; in `PanelStrip.tsx` the `ghost` / `onGhostOnPanel` /
+  `onMoveGhost` props, ghost tile and the `'ghost'` drag kind; `GHOST_MIME` in `web/src/board/grid.ts`.
+- Seen: the "opening marks it seen" effect and `onSeen` wiring in `BoardView.tsx`; seen buttons in `PanelView.tsx`
+  (`MomentTools`) and `MomentTile.tsx` (hover-to-seen timer, ◉/○ button, `onSeen`); `fades` greying on the tile.
+- ≈ pool mark on `MomentTile` (`mark` prop / `PoolMark`).
+- Create a moment: the free-stretch selection in `ClipTimeline.tsx`, `onCreate` props, `createMoment` in
+  `BoardView.tsx`.
+- Descriptions: `InlineText` description edits in `PanelView.tsx`; `describe` in `BoardView.tsx`. Delete
+  `InlineText.tsx` if nothing else uses it. (The description may stay as a tile tooltip.)
+- Intent edit: the inline intent input in `PanelView.tsx` and `onIntent` (display stays).
+- Speed: `SpeedSegment` (in `MomentBits.tsx`) and `onSpeed` / `speed` in `PanelView.tsx` / `BoardView.tsx`.
+- Per-side full screen: the one-side mode of `PanelView.tsx` (`fs === 'left' | 'right'`, ⤢ buttons, `fsBack`, long
+  timeline + `Spoken` transcript); `Spoken.tsx`. Keep `F` = both sides (`fitTwoUp`).
+- Hide clip: "Hide clip" in the ⋯ menu, `onHide`, and the clip-hidden restore path in `BoardView.tsx`.
+
+**Remove — client logic** (`web/src/board/`), with their tests
+- `pool.ts`: `poolMark`, `PoolMark`, `poolSort`, `PoolSectionKey`, `onlyNew`, `ghostSlot`, `placementScene`,
+  `otherInEvent`, `poolOrder`, `slotFor`, `fades`.
+- `drawer.ts`: `decisionFor`, `Decision`, `optionList`, `otherOptions`, `panelPosition`, `PanelPosition`, `storyLink`,
+  `StoryLink`, `poolView`, `transcriptView` (+ `SpokenSegment`, `TranscriptPart`).
+- `newmoment.ts` (whole file).
+- `fullscreen.ts`: `fitOne`.
+- `api.ts` / `useBoard.ts`: `markSeen` / `setSeen`, `createMoment`, `hideClip`, `unhideClip`, `patchPanel`,
+  `fetchTranscript`, and `patchMoment`'s `speed` / `description` fields if nothing else sends them.
+- Then: anything else in `web/src/board/` or `web/src/components/board/` that is no longer imported (e.g.
+  `DrawerPlayer.tsx` if `ClipPlayer` no longer needs it — check, don't guess). Report what you removed.
+
+**Tests** — no new behaviour, so no new tests. Delete exactly the tests of removed code; everything else stays green
+unchanged:
+- `tests/unit/web/board-newmoment.test.ts` (whole file).
+- `board-pool.test.ts`: `otherInEvent`, `poolOrder`, `fades`, `BE3: poolMark / poolSort / onlyNew`, `BE3: ghostSlot`,
+  `BE3: placementScene`, and the `slotFor` cases of `slotFor / usage` (keep `usage`).
+- `board-drawer.test.ts`: `decisionFor`, `panelPosition`, `storyLink`, `optionList`, `otherOptions`, `poolView`,
+  `transcriptView`.
+- `board-fullscreen.test.ts`: the `fitOne` cases.
+- Any server / CLI test stays untouched (the routes stay).
+
+**Not in this slice** (later slices, after the new mockup): candidates = similar group + event ★ only (today's row
+also has AI candidates and all unused event moments — fine for now); "hidden takes, one click away" (comes with the
+usability triage). Until then a 👎'd moment that is in no panel can only be restored by undo or the CLI.
+
+**Done when:** `npm run typecheck && npm run test:all` green; no file in `web/src/board/` or
+`web/src/components/board/` exports something nobody imports; on a scratch copy of Arrifana (`npm run dev`, Safari):
+no pool under the grid; clicking a panel opens the two-up without description / intent / speed / seen / transcript /
+hide controls; Use this, swap-back, ★, 👎, trim, `F`, Show in Finder work; insert slot → empty panel → a candidate
+from the event → Use this fills it; panel drag and preview work; every edit is one undo step. Commit message notes
+"UI-only parts not unit-tested".
 
 ## Deferred / not covered
 
