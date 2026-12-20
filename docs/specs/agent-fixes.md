@@ -1,0 +1,89 @@
+# Agent fixes
+
+Theme from the board trim grill (2026-12-20, [board-views.md](board-views.md)): the agent's known gaps get fixed in the
+agent, not patched in the board. Slices: **AF1** story order (this file), then usability triage, ★ as a rule within a
+similar group, re-draft of untouched panels (each grilled / specced when it's next).
+
+## AF1 — Story order, not recording order
+
+**Why.** The user's most frequent board edit on Arrifana was moving panels (~40 moves). The user's diagnosis: "the
+original was basically just chronological order, but I also have establishing shots that I took later in the day."
+The drafting instructions say nothing about order, and `moments list` returns rows in recording order, so Claude drafts
+each scene in recording order.
+
+Evidence: AI draft ("Main (original)", cut 1) vs the user's cut ("Main", cut 2):
+
+| Scene | AI opener | AI order | What the user did |
+|---|---|---|---|
+| Cliffs of Arrifana | establishing wide | recording order | kept the opener |
+| Beach day | **reaction close** (13:00, another time of day) | recording order; best wide (15:46) **last** | moved the 15:46 wide to the **front**, moved the close-up to another scene |
+| Dolphin trip | action medium | recording order, wide last | kept (action opener, wide as closer) |
+| Morning at the house | action medium | recording order | kept |
+| Praia do Odeceixe | establishing wide | recording order | **front-loaded four establishing wides** |
+
+So: recording order is fine as a default *inside* a beat; what's wrong is (a) opening on a weak shot when the event has an
+establishing shot from any time of day, and (b) not gathering the "set the place" shots at the start. A wide at the
+**end** is fine (it closes the scene), and an **action** opener is fine (in medias res). Five scenes is thin evidence;
+the rule is a warning, never a refusal.
+
+### Part 1 — code: draft warning `weak_opener`
+
+In `src/core/storyboard/rules.ts`, next to `shaky_alternative` / `shaky_kept` / `too_long`:
+
+- Applies per draft scene. The scene's **event** = `scene.event_id`, else the `event_id` of its first filled panel's
+  moment; no event → no warning.
+- The **opener** is the scene's first panel. Only a **filled** first panel is judged (a `gap` or `candidates` first
+  panel → no warning).
+- The opener is **weak** when its moment's `role` is `reaction` or `detail`, or its `shot` is `close` or `detail`.
+  Role `establishing` or `action` with shot `wide` / `medium` is never weak.
+- Warn only when the scene's event has at least one moment with `role: 'establishing'` that is not rejected (the moments
+  passed in are already without hidden clips / rejected rows, but check `status !== 'rejected'` as the shaky rule does).
+- Warning: `{panel: {scene: N, panel: 1}, moment_id, type: 'weak_opener', message, alternatives}`.
+  - `alternatives` = the event's establishing moments, at most 5, ordered: ★ (`user_tier ?? tier` = hero) first, then
+    those already used in this scene (moving one up is the cheapest fix), then by id.
+  - `message` e.g. `Scene 2 opens with a reaction close shot (moment 272); the event has establishing shots 246, 225 —
+    open with one (it may be from any time of day) or keep it on purpose`.
+- `RuleMoment` gains `event_id?: number | null` and `shot: string | null` (optional where needed so existing test
+  helpers still type-check; `MomentRow` from `listMoments` already carries both). `DraftWarningType` gains
+  `'weak_opener'`.
+- No other behaviour changes: existing warnings, `cut apply` (never refuses for warnings), review loop.
+
+**Tests first** (`tests/unit/core/storyboard/draft-rules.test.ts`, new `describe('draftWarnings - weak opener')`; extend
+the `mo` helper with `event_id` / `shot` defaults):
+- Beach-day shape: opener `reaction` / `close`, the event has establishing moments (one in the scene at the last
+  position, one unused) → one `weak_opener` on `{scene: 1, panel: 1}` with both as alternatives, the in-scene one first.
+- Opener `establishing` / `wide` → none. Opener `action` / `medium` → none. Opener `action` / `close` → warning (shot).
+- Opener weak but the event has no establishing moment → none.
+- Establishing moments of **another** event don't count; a rejected establishing moment is neither a reason nor an
+  alternative.
+- ★ establishing moments are listed first; at most 5 alternatives.
+- First panel `gap` or `candidates` → none.
+- Scene without `event_id` uses the first filled moment's event.
+- Several scenes: scene numbers are right, each scene judged on its own.
+- The existing shaky / too-long cases still pass unchanged.
+
+### Part 2 — instructions: the drafting rules say how to order a scene
+
+The clippilot skill lives outside the repo (`~/.claude/skills/clippilot/SKILL.md`; L0 moves it into the repo later).
+Edit it there; the implementer may touch this one file outside the repo, nothing else.
+
+In **"Rules when drafting"**, add after the `dup_group` bullet:
+
+```
+- **Story order, not recording order.** `moments list` comes in recording order; that is a default inside a beat, not
+  the scene's order. Build each scene in beats: set the place (establishing wides; pick the best ones of the event, from
+  any time of day — the best wide is often shot last), then the action, the reactions to it, and a close. Open on an
+  establishing shot or straight into action; never on a close-up, detail or reaction. A wide at the end may close the
+  scene. Inside a beat keep recording order unless the story needs otherwise.
+```
+
+In **"Draft warnings"**, add: `` `weak_opener`: the scene opens on a close-up, detail or reaction although the event has
+establishing shots (`alternatives`, ★ first): open with one, or tell the user why the opener stays. ``
+
+Cut critic: unchanged (its "establishing shot in the middle" check stays as it is).
+
+**Done when:** `npm run typecheck && npm run test:all` green; the skill text is in place; on a scratch copy of Arrifana
+(never the real project) the AI original draft (cut 1, read with `cut show --json`, turned into draft JSON with
+`moment_id` / `event_id`) applied into a new cut with `cut apply` reports `weak_opener` for **Beach day only** (not
+Cliffs, Dolphin trip, Morning, Odeceixe). The real test is the Odeceixe end-to-end run: count the panel moves the user
+still makes.
