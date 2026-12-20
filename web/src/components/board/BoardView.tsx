@@ -344,6 +344,7 @@ export function BoardView({ projectId }: Props) {
                 }}
                 onStar={starMoment}
                 onReject={(m, reason) => void actions.rejectMoment(m.id, reason)}
+                onUnreject={(m) => void actions.unrejectMoment(m.id)}
                 onFinder={(m) => revealClip(m.clip_id).catch((err) => toast(err instanceof Error ? err.message : String(err)))}
               />
             ) : undefined}
