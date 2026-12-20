@@ -21,11 +21,3 @@ export function fitTwoUp(viewW: number, viewH: number, aspectL: number, aspectR:
   const y = nat((viewH - h) / 2);
   return { left: { x: x0, y, w: wL, h }, right: { x: x0 + wL + g, y, w: wR, h } };
 }
-
-/** One player as large as the view allows, centred horizontally. */
-export function fitOne(viewW: number, viewH: number, aspect: number): Rect {
-  const a = safeAspect(aspect);
-  const h = nat(Math.min(viewH, viewW / a));
-  const w = nat(h * a);
-  return { x: nat((viewW - w) / 2), y: nat((viewH - h) / 2), w, h };
-}

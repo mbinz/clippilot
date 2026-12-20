@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PM } from '../../board/types';
-import { fades, isHero, isOut, type PoolMark } from '../../board/pool';
+import { fades, isHero, isOut } from '../../board/pool';
 import { shakeHint, storyMark } from '../../board/drawer';
 import type { UsageEntry } from '../../board/pool';
 import { VideoThumb, stopHoverPlayback } from './VideoThumb';
@@ -16,8 +16,6 @@ interface Props {
   selected: boolean;
   onSelect: () => void;
   onSeen: (id: number) => void;
-  /** Pool: "≈ N" (neutral grey) when a similar moment is already in panel N. */
-  mark?: PoolMark;
   /** Pool: hover buttons ★ / ✕ / seen (and restore for rejected / hidden). Without them the tile has none. */
   tools?: {
     onStar: (m: PM) => void;
@@ -28,7 +26,7 @@ interface Props {
 }
 
 /** One moment tile (pool and candidate row): ★, ⚠, ≈ (shaky / shake), bold in-story frame + panel badge, greyed out until seen. */
-export function MomentTile({ m, used, currentSceneIndex, selected, onSelect, onSeen, mark: poolMark, tools }: Props) {
+export function MomentTile({ m, used, currentSceneIndex, selected, onSelect, onSeen, tools }: Props) {
   const [reasons, setReasons] = useState(false);
   const out = isOut(m);
   const shake = shakeHint(m);
@@ -82,14 +80,6 @@ export function MomentTile({ m, used, currentSceneIndex, selected, onSelect, onS
       )}
       {shake && (
         <span className="pointer-events-none absolute bottom-[5px] right-1.5 z-[4] text-[12px] leading-none text-bd-text [text-shadow:0_1px_4px_#000]" title={shake}>{'≈'}</span>
-      )}
-      {poolMark?.kind === 'similar' && (
-        <span
-          className="pointer-events-none absolute bottom-[5px] left-[5px] z-[4] rounded-[5px] bg-black/75 px-1.5 text-[10.5px] font-semibold text-bd-muted"
-          title={`Something like this is already in panel ${poolMark.panelNo}`}
-        >
-          {'≈'} {poolMark.panelNo}
-        </span>
       )}
       {mark && (
         <span

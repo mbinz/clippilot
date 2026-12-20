@@ -3,14 +3,13 @@ import type { BoardPanel, BoardScene, PM } from '../../board/types';
 import type { Candidate } from '../../board/panelview';
 import { dragKind } from '../../board/grid';
 import { starLabel } from '../../board/drawer';
-import { fitOne, fitTwoUp } from '../../board/fullscreen';
+import { fitTwoUp } from '../../board/fullscreen';
 import { isHero, isOut, type UsageEntry } from '../../board/pool';
 import { REASONS, btn, btnAttn, btnDanger, btnGhost, btnPrimary, kbd, tagAi, tagMine } from './ui';
 import { ClipPlayer } from './ClipPlayer';
 import { MomentTile } from './MomentTile';
 import { SpeedSegment, kindLabel } from './MomentBits';
 import { InlineText } from './InlineText';
-import { Spoken } from './Spoken';
 
 export interface PanelViewProps {
   panel: BoardPanel;
@@ -36,8 +35,6 @@ export interface PanelViewProps {
   onStep: (dir: 1 | -1) => void;
   onNextChoose: () => void;
   onTrim: (m: PM, a: number, b: number) => void;
-  /** "New moment" from a selection on a clip's timeline (BE4). */
-  onCreate: (clipId: number, a: number, b: number) => void;
   onSpeed: (m: PM, speed: number) => void;
   onIntent: (text: string) => void;
   /** Inline edit of a moment's description. */
@@ -55,16 +52,14 @@ const typing = (): boolean => {
   return !!el && (/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
 };
 
-type Fs = null | 'both' | 'left' | 'right';
+type Fs = null | 'both';
 
 const FS_PAD = 12;
 const FS_GAP = 16;
-/** Full-screen chrome above / under the picture: header bar, tag row, player controls, timeline + range label. */
+/** Full-screen chrome above / under the picture: header bar, tag row, player controls. */
 const FS_HEADER = 40;
 const FS_TAGS = 32;
 const FS_CONTROLS = 44;
-const FS_TIMELINE = 76;
-const FS_TRANSCRIPT = 130;
 
 function useViewport(): { w: number; h: number } {
   const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -169,10 +164,8 @@ export function PanelView(p: PanelViewProps) {
   /** Bumped when the right player has (re)started: the left restarts with it. */
   const [restart, setRestart] = useState(0);
   const [dropOver, setDropOver] = useState(false);
-  /** Full screen (BE5): both sides, or one side alone with its long timeline and transcript. The players stay mounted. */
+  /** Full screen (BE5): both sides. The players stay mounted. */
   const [fs, setFs] = useState<Fs>(null);
-  /** Where Esc / ⤡ goes back to from one side alone: the two-up, or the normal view when it was entered from there. */
-  const fsBack = useRef<Fs>(null);
   const [aspect, setAspect] = useState({ left: 16 / 9, right: 16 / 9 });
   const view = useViewport();
   const boxRef = useRef<HTMLElement>(null);
@@ -230,38 +223,19 @@ export function PanelView(p: PanelViewProps) {
       if (e.key !== 'Escape' || typing()) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      setFs((cur) => (cur === 'left' || cur === 'right' ? fsBack.current : null));
+      setFs(null);
     };
     document.addEventListener('keydown', onEsc, true);
     return () => document.removeEventListener('keydown', onEsc, true);
   }, [fs]);
 
-  // Sound follows the full-screen side; otherwise the toggle.
-  const soundSide = fs === 'left' || fs === 'right' ? fs : sound;
-
-  // Full-screen picture sizes (pure `fitTwoUp` / `fitOne`).
+  // Full-screen picture sizes (pure `fitTwoUp`).
   const availW = view.w - 2 * FS_PAD;
   const availH = view.h - 2 * FS_PAD - FS_HEADER - FS_TAGS - FS_CONTROLS;
-  const rects = fs === 'both' ? fitTwoUp(availW, availH, aspect.left, aspect.right, FS_GAP) : null;
-  const one = fs === 'left' || fs === 'right'
-    ? fitOne(availW, availH - FS_TIMELINE - FS_TRANSCRIPT, aspect[fs])
-    : null;
-  const boxOf = (side: 'left' | 'right') => (rects ? { w: rects[side].w, h: rects[side].h } : one && fs === side ? { w: one.w, h: one.h } : undefined);
-  /** Two-up: a column as wide as its picture. One side alone: the whole width (long timeline), the picture centred. */
-  const colStyle = (side: 'left' | 'right') => (fs === 'both' ? { width: rects![side].w } : fs === side ? { width: availW } : undefined);
-  const fsOpen = (side: Exclude<Fs, null | 'both'>) => (
-    <button
-      className={btnGhost}
-      onClick={() => {
-        if (fs !== side) fsBack.current = fs;
-        setFs(fs === side ? fsBack.current : side);
-      }}
-      title={fs === side ? 'Back (Esc)' : 'This side full screen'}
-    >
-      {fs === side ? '⤡' : '⤢'}
-    </button>
-  );
-
+  const rects = fs ? fitTwoUp(availW, availH, aspect.left, aspect.right, FS_GAP) : null;
+  const boxOf = (side: 'left' | 'right') => (rects ? { w: rects[side].w, h: rects[side].h } : undefined);
+  /** Full screen: a column as wide as its picture. */
+  const colStyle = (side: 'left' | 'right') => (rects ? { width: rects[side].w } : undefined);
   const tone = panel.state === 'gap' ? 'border-dashed border-bd-line2' : panel.source === 'user' && !undecided ? 'border-solid border-bd-mine' : 'border-dashed border-bd-ai';
   const clipMoments = (m: PM) => p.moments.filter((x) => x.clip_id === m.clip_id && !isOut(x));
   const footer = (m: PM) => `${Math.round(m.clip.duration_sec)} s · ${m.clip.file_name}`;
@@ -284,7 +258,7 @@ export function PanelView(p: PanelViewProps) {
             <button
               key={s}
               onClick={() => setSound(s)}
-              className={`cursor-pointer border-0 px-2.5 py-1 ${soundSide === s ? 'bg-bd-s2 text-bd-text' : 'bg-transparent text-bd-muted'}`}
+              className={`cursor-pointer border-0 px-2.5 py-1 ${sound === s ? 'bg-bd-s2 text-bd-text' : 'bg-transparent text-bd-muted'}`}
             >
               {s}
             </button>
@@ -296,7 +270,7 @@ export function PanelView(p: PanelViewProps) {
         {!fs && <button className={btnGhost} onClick={p.onClose} title="Close (Esc)">{'✕'}</button>}
       </div>
 
-      <div className={fs ? `flex min-h-0 flex-1 justify-center gap-4 overflow-auto ${fs === 'both' ? 'items-center' : 'items-start'}` : 'grid grid-cols-2 gap-4 max-[700px]:grid-cols-1'}>
+      <div className={fs ? 'flex min-h-0 flex-1 items-center justify-center gap-4 overflow-auto' : 'grid grid-cols-2 gap-4 max-[700px]:grid-cols-1'}>
         {/* left: what is in the panel; a moment dropped here is used */}
         <div
           onDragOver={(e) => {
@@ -315,7 +289,7 @@ export function PanelView(p: PanelViewProps) {
             if (mid && mid !== left?.id) p.onDropUse(mid);
           }}
           style={colStyle('left')}
-          className={`flex min-w-0 flex-col ${fs ? `flex-none ${fs === 'right' ? 'hidden' : ''} ${fs === 'left' ? 'h-full' : ''}` : `rounded-[10px] border-2 p-2 ${dropOver ? 'border-solid border-bd-focus' : tone}`}`}
+          className={`flex min-w-0 flex-col ${fs ? 'flex-none' : `rounded-[10px] border-2 p-2 ${dropOver ? 'border-solid border-bd-focus' : tone}`}`}
         >
           <div className={`mb-1.5 flex items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
             {panel.state === 'filled' && (panel.source === 'user' ? <span className={tagMine}>{'✓'} YOURS</span> : <span className={tagAi}>AI</span>)}
@@ -323,7 +297,6 @@ export function PanelView(p: PanelViewProps) {
             {panel.state === 'gap' && <span className={kbd}>empty panel</span>}
             <div className="flex-1" />
             {undecided && left && <button className={btnAttn} onClick={() => p.onUse(left)}>Use this</button>}
-            {left && fsOpen('left')}
           </div>
           {left ? (
             <>
@@ -335,29 +308,24 @@ export function PanelView(p: PanelViewProps) {
                 editable={!isOut(left)}
                 tone="amber"
                 neutralUsage
-                muted={soundSide !== 'left'}
+                muted={sound !== 'left'}
                 restartToken={restart}
                 hint="loops the moment"
                 footer={footer(left)}
                 onPick={(id) => id !== left.id && p.onSelect(id)}
                 onTrim={(a, b) => p.onTrim(left, a, b)}
-                onCreate={(a, b) => p.onCreate(left.clip_id, a, b)}
                 box={boxOf('left')}
-                bare={fs === 'both'}
+                bare={!!fs}
                 onAspect={(a) => setAspect((cur) => ({ ...cur, left: a }))}
               />
-              {fs === 'both' ? null : (
+              {fs ? null : (
                 <>
                   <p className="mb-0 mt-2 line-clamp-2 text-[12.5px] text-[#cfd3db]">
                     <InlineText value={left.description} placeholder="Add a description" onSave={(t) => p.onDescribe(left, t)} />
                   </p>
-                  {fs === 'left' ? <Spoken moment={left} /> : (
-                    <>
-                      <IntentInput panel={panel} onIntent={p.onIntent} />
-                      {!isOut(left) && <SpeedSegment m={left} onSpeed={(v) => p.onSpeed(left, v)} />}
-                      <div className="mt-2.5"><MomentTools m={left} p={p} /></div>
-                    </>
-                  )}
+                  <IntentInput panel={panel} onIntent={p.onIntent} />
+                  {!isOut(left) && <SpeedSegment m={left} onSpeed={(v) => p.onSpeed(left, v)} />}
+                  <div className="mt-2.5"><MomentTools m={left} p={p} /></div>
                 </>
               )}
             </>
@@ -377,7 +345,7 @@ export function PanelView(p: PanelViewProps) {
         {/* right: the candidate (drag it onto the left side to use it) */}
         <div
           style={colStyle('right')}
-          className={`flex min-w-0 flex-col ${fs ? `flex-none ${fs === 'left' ? 'hidden' : ''} ${fs === 'right' ? 'h-full' : ''}` : 'rounded-[10px] border-2 border-solid border-bd-line p-2'}`}
+          className={`flex min-w-0 flex-col ${fs ? 'flex-none' : 'rounded-[10px] border-2 border-solid border-bd-line p-2'}`}
         >
           <div className={`mb-1.5 flex items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
             <span className={kbd}>
@@ -386,7 +354,6 @@ export function PanelView(p: PanelViewProps) {
             </span>
             <div className="flex-1" />
             {right && <button className={undecided ? btnAttn : btnPrimary} onClick={() => p.onUse(right)} title="Enter">Use this</button>}
-            {right && fsOpen('right')}
           </div>
           {right ? (
             <>
@@ -405,25 +372,24 @@ export function PanelView(p: PanelViewProps) {
                   editable={!isOut(right)}
                   tone="white"
                   neutralUsage
-                  muted={soundSide !== 'right'}
+                  muted={sound !== 'right'}
                   onStarted={() => setRestart((n) => n + 1)}
                   box={boxOf('right')}
-                  bare={fs === 'both'}
+                  bare={!!fs}
                   onAspect={(a) => setAspect((cur) => ({ ...cur, right: a }))}
                   hint="loops the moment"
                   footer={footer(right)}
                   onPick={(id) => id !== right.id && p.onSelect(id)}
                   onTrim={(a, b) => p.onTrim(right, a, b)}
-                  onCreate={(a, b) => p.onCreate(right.clip_id, a, b)}
                 />
               </div>
-              {fs === 'both' ? null : (
+              {fs ? null : (
                 <>
                   <p className="mb-0 mt-2 line-clamp-2 text-[12.5px] text-[#cfd3db]">
                     <InlineText value={right.description} placeholder="Add a description" onSave={(t) => p.onDescribe(right, t)} />{' '}
                     <span className={kbd}>{kindLabel(right)}</span>
                   </p>
-                  {fs === 'right' ? <Spoken moment={right} /> : <div className="mt-2.5"><MomentTools m={right} p={p} /></div>}
+                  <div className="mt-2.5"><MomentTools m={right} p={p} /></div>
                 </>
               )}
             </>

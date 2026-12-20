@@ -1,30 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchEvents, fetchProjects } from '../../api/client';
+import { fetchProjects } from '../../api/client';
 import { useBoard } from '../../board/useBoard';
 import { cutLength, fmtClock, sceneLength, toChoose } from '../../board/logic';
 import { moveTarget } from '../../board/grid';
 import { starTarget } from '../../board/drawer';
-import { ghostSlot, isOut, placementScene, poolMark, usage as usageOfTree, type PoolMark } from '../../board/pool';
+import { usage as usageOfTree } from '../../board/pool';
 import { afterUse, candidateRow, nextPanel } from '../../board/panelview';
 import type { BoardMoment, BoardPanel, BoardScene, PM } from '../../board/types';
 import { BoardToolbar } from './BoardToolbar';
 import { SceneNav } from './SceneNav';
 import { PanelStrip } from './PanelStrip';
-import { MomentPool } from './MomentPool';
 import { PanelView } from './PanelView';
-import { PlacementView } from './PlacementView';
 import { BriefModal } from './BriefModal';
 import { PreviewModal, type PreviewItem } from './PreviewModal';
 import { panelMedia } from './media';
 import { exportCut, revealClip, putSelection } from '../../board/api';
 import { selectionKey, type SelectionBody } from '../../board/refresh';
 import { Toast } from './Toast';
-import { btnGhost, btnPrimary, intentFrom } from './ui';
+import { btnGhost, intentFrom } from './ui';
 
 type Open =
   | { kind: 'panel'; slot: number; preview: number | null }
-  /** Placement of a new moment: the ghost sits at insert slot `slot` of scene `sceneId` (null = no scene for its event yet). */
-  | { kind: 'place'; mid: number; sceneId: number | null; slot: number }
   | null;
 
 interface Props {
@@ -62,9 +58,8 @@ export function BoardView({ projectId }: Props) {
   const board = useBoard(projectId);
   const { tree, moments, history, actions } = board;
   const [projectName, setProjectName] = useState('');
-  const [eventNames, setEventNames] = useState<Map<number, string>>(new Map());
   const [sceneId, setSceneId] = useState<number | null>(null);
-  /** What is open: the panel view under a panel's row (`preview` = the chosen right-hand candidate), or a placement (ghost). */
+  /** What is open: the panel view under a panel's row (`preview` = the chosen right-hand candidate). */
   const [open, setOpen] = useState<Open>(null);
   const [briefOpen, setBriefOpen] = useState(false);
   const [preview, setPreview] = useState<PreviewItem[] | null>(null);
@@ -73,7 +68,6 @@ export function BoardView({ projectId }: Props) {
   useEffect(() => {
     if (projectId === undefined) return;
     fetchProjects().then((r) => setProjectName(r.data.find((p) => p.id === projectId)?.name ?? '')).catch(() => {});
-    fetchEvents(projectId).then((r) => setEventNames(new Map(r.data.map((e) => [e.id, e.name])))).catch(() => {});
   }, [projectId]);
 
   useEffect(() => {
@@ -98,9 +92,6 @@ export function BoardView({ projectId }: Props) {
     return null;
   };
   const selPanel = open?.kind === 'panel' ? findPanel(open.slot) : null;
-  /** The moment being placed (its ghost), if any; `placeScene` is null while the event has no scene yet. */
-  const placing = open?.kind === 'place' ? pmById.get(open.mid) ?? null : null;
-  const placeScene = open?.kind === 'place' && open.sceneId !== null ? scenes.find((s) => s.id === open.sceneId) ?? null : null;
   const panelCurrentId = (p: BoardPanel): number | null =>
     p.state === 'filled' ? p.moment_id : p.state === 'candidates' ? p.candidates[0]?.id ?? null : null;
   const curMoment = selPanel ? pmById.get(panelCurrentId(selPanel.panel) ?? -1) ?? null : null;
@@ -108,12 +99,12 @@ export function BoardView({ projectId }: Props) {
     () => (selPanel ? candidateRow(selPanel.panel, { scenes }, pms).flatMap((c) => { const m = pmById.get(c.id); return m ? [{ m, c }] : []; }) : []),
     [selPanel, scenes, pms, pmById],
   );
-  // Right-hand candidate: the one chosen (row click, ←/→, timeline, pool "compare"), else the first of the row.
+  // Right-hand candidate: the one chosen (row click, ←/→, timeline), else the first of the row.
   const chosenId = selPanel && open?.kind === 'panel' && open.preview !== null && open.preview !== curMoment?.id ? open.preview : null;
   const rightMoment = selPanel ? (chosenId !== null ? pmById.get(chosenId) : undefined) ?? row[0]?.m ?? null : null;
 
   // Opening a moment, or showing one in the panel view, marks it seen.
-  const viewedKey = [placing?.id, curMoment?.id, rightMoment?.id].filter((x) => x !== undefined).join(',');
+  const viewedKey = [curMoment?.id, rightMoment?.id].filter((x) => x !== undefined).join(',');
   const setSeen = board.setSeen;
   useEffect(() => {
     for (const id of viewedKey.split(',')) if (id) setSeen(Number(id), true);
@@ -123,11 +114,10 @@ export function BoardView({ projectId }: Props) {
   const selBody: SelectionBody | null = board.cutId !== null && scene
     ? {
       cut_id: board.cutId,
-      scene_id: selPanel?.scene.id ?? placeScene?.id ?? scene.id,
+      scene_id: selPanel?.scene.id ?? scene.id,
       panel_id: selPanel?.panel.id ?? null,
-      // a placement reports as the "moment" focus of the selection (the server's `drawer: 'moment'`)
-      moment_id: placing?.id ?? null,
-      drawer: selPanel ? 'panel' : placing ? 'moment' : null,
+      moment_id: null,
+      drawer: selPanel ? 'panel' : null,
       preview_moment_id: selPanel ? rightMoment?.id ?? null : null,
     }
     : null;
@@ -150,16 +140,6 @@ export function BoardView({ projectId }: Props) {
     setSceneId(f.scene.id);
     setOpen({ kind: 'panel', slot: id, preview: preview ?? null });
   };
-  /** Click / double-click on a pool tile: ≈ N opens panel N with the moment on the right; a new one starts its placement. */
-  const poolClick = (m: PM, mark: PoolMark) => {
-    if (isOut(m)) return;
-    if (mark.kind === 'similar') return openPanel(mark.panelId, m.id, true);
-    const target = placementScene(m, { scenes }, pms, scene.id);
-    const ts = scenes.find((s) => s.id === target);
-    if (ts) setSceneId(ts.id);
-    setOpen({ kind: 'place', mid: m.id, sceneId: ts?.id ?? null, slot: ts ? ghostSlot(m, ts, pms) : 0 });
-  };
-
   // Keyboard: ⌘Z / ⇧⌘Z (not while typing), Esc closes the drawer.
   const kb = useRef({ undo: board.undo, redo: board.redo, closeDrawer, escape: () => {} });
   kb.current = {
@@ -223,20 +203,6 @@ export function BoardView({ projectId }: Props) {
     const r = await actions.addPanel(intoSceneId, { moment_id: mid, position, intent: intentFrom(m.description) }, 'Add moment as new panel');
     if (r) setOpen({ kind: 'panel', slot: r.id, preview: null });
   };
-  /** "New scene for <event>", then the placed moment goes in as its first panel. */
-  const newSceneForPlacing = async () => {
-    if (!placing) return;
-    const name = eventNames.get(placing.clip.event_id ?? -1) ?? 'New scene';
-    const r = await actions.addScene(name, sceneIdx + 1, placing.clip.event_id);
-    if (!r) return;
-    setSceneId(r.id);
-    await insertMoment(placing.id, 0, r.id);
-  };
-  /** The ghost was dropped on an empty / CHOOSE panel: fill / decide that panel with the moment. */
-  const ghostOnPanel = (panelId: number) => {
-    const f = findPanel(panelId);
-    if (f && placing) void useInPanel(f, placing);
-  };
   /** A panel dropped on a scene in the nav: to the end of that scene. */
   const dropPanelOnScene = (panelId: number, targetId: number) => {
     const target = scenes.find((s) => s.id === targetId);
@@ -268,13 +234,6 @@ export function BoardView({ projectId }: Props) {
   const starMoment = (m: PM) => {
     const t = starTarget(m);
     void actions.patchMoment(m.id, { tier: t }, t === 'hero' ? '★' : 'Remove ★');
-  };
-  /** "New moment" from a selection: it becomes the right-hand candidate of the open panel view, or replaces the placed moment. */
-  const createMoment = async (clipId: number, a: number, b: number) => {
-    const r = await actions.createMoment(clipId, a, b);
-    if (!r) return;
-    if (open?.kind === 'panel') setOpen({ ...open, preview: r.id });
-    else if (open?.kind === 'place') setOpen({ ...open, mid: r.id });
   };
   const trim = (m: PM, a: number, b: number) => void actions.patchMoment(m.id, { start_sec: a, end_sec: b }, 'Trim moment');
   const describe = (m: PM, text: string) => void actions.patchMoment(m.id, { description: text }, 'Edit description');
@@ -366,29 +325,7 @@ export function BoardView({ projectId }: Props) {
             onDropMoment={dropMoment}
             onInsertMoment={insertMoment}
             onMovePanel={(id, pos) => void actions.movePanel(id, scene.id, pos)}
-            ghost={placing && placeScene && placeScene.id === scene.id ? { moment: placing, slot: Math.min(open?.kind === 'place' ? open.slot : 0, scene.panels.length) } : undefined}
-            onMoveGhost={(slot) => open?.kind === 'place' && setOpen({ ...open, slot })}
-            onGhostOnPanel={ghostOnPanel}
-            view={placing && placeScene && placeScene.id === scene.id && open?.kind === 'place' ? (
-              <PlacementView
-                key={placing.id}
-                moment={placing}
-                scene={placeScene}
-                slot={Math.min(open.slot, placeScene.panels.length)}
-                moments={pms}
-                usage={usage}
-                keysOn={!preview && !briefOpen}
-                onInsert={() => void insertMoment(placing.id, Math.min(open.slot, placeScene.panels.length), placeScene.id)}
-                onShift={(dir) => setOpen({ ...open, slot: Math.max(0, Math.min(placeScene.panels.length, open.slot + dir)) })}
-                onCancel={closeDrawer}
-                onPick={(id) => {
-                  const m = pmById.get(id);
-                  if (m) poolClick(m, poolMark(m, { scenes }, pms, scene.id));
-                }}
-                onCreate={(clipId, a, b) => void createMoment(clipId, a, b)}
-                onDescribe={describe}
-              />
-            ) : selPanel && selPanel.scene.id === scene.id ? (
+            view={selPanel && selPanel.scene.id === scene.id ? (
               <PanelView
                 key={selPanel.panel.id}
                 panel={selPanel.panel}
@@ -410,7 +347,6 @@ export function BoardView({ projectId }: Props) {
                 onStep={stepPanel}
                 onNextChoose={nextChoose}
                 onTrim={trim}
-                onCreate={(clipId, a, b) => void createMoment(clipId, a, b)}
                 onSpeed={speed}
                 onDescribe={describe}
                 onIntent={(t) => void actions.patchPanel(selPanel.panel.id, { intent: t }, 'Edit intent')}
@@ -429,44 +365,6 @@ export function BoardView({ projectId }: Props) {
               />
             ) : undefined}
           />
-
-          {/* No scene for the placed moment's event yet: offer one. */}
-          {placing && open?.kind === 'place' && !placeScene && (
-            <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-bd-ai px-3.5 py-2.5">
-              <span className="text-bd-muted">
-                No scene for {eventNames.get(placing.clip.event_id ?? -1) ?? 'this moment\u2019s event'} yet.
-              </span>
-              <button className={btnPrimary} onClick={() => void newSceneForPlacing()}>
-                New scene for {eventNames.get(placing.clip.event_id ?? -1) ?? 'its event'}
-              </button>
-              <button className={btnGhost} onClick={closeDrawer}>Cancel</button>
-            </div>
-          )}
-
-          {/* The pool makes room for the panel view and returns when it closes. */}
-          {!selPanel && (
-            <MomentPool
-              moments={pms}
-              tree={{ scenes }}
-              sceneId={scene.id}
-              eventId={scene.event_id}
-              usage={usage}
-              currentSceneIndex={sceneIdx}
-              selectedId={placing?.id ?? null}
-              onSelect={poolClick}
-              onSeen={(id) => setSeen(id, true)}
-              tools={{
-                onStar: starMoment,
-                onReject: (m, reason) => void actions.rejectMoment(m.id, reason),
-                onToggleSeen: (m) => {
-                  setSeen(m.id, !m.seen);
-                  if (m.seen) toast('Marked unseen');
-                },
-                onRestore: (m) =>
-                  void (m.status === 'rejected' ? actions.unrejectMoment(m.id) : actions.unhideClip(m.clip_id, m.clip.file_name)),
-              }}
-            />
-          )}
         </main>
       </div>
 

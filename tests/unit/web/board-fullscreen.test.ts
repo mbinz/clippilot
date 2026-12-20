@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fitTwoUp, fitOne } from '../../../web/src/board/fullscreen.js';
+import { fitTwoUp } from '../../../web/src/board/fullscreen.js';
 
 const R = 16 / 9;
 
@@ -46,15 +46,5 @@ describe('fitTwoUp (two players side by side, same height, as large as the view 
         expect(Number.isFinite(v) && v >= 0).toBe(true);
       }
     }
-  });
-});
-
-describe('fitOne (a single player)', () => {
-  it('fits the aspect into the view', () => {
-    expect(fitOne(1600, 600, R)).toEqual({ x: Math.floor((1600 - 1066) / 2), y: 0, w: 1066, h: 600 });
-    expect(fitOne(800, 900, R)).toMatchObject({ w: 800, h: 450 });
-  });
-  it('portrait', () => {
-    expect(fitOne(1600, 900, 9 / 16)).toMatchObject({ h: 900, w: 506 });
   });
 });

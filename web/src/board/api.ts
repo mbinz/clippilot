@@ -38,10 +38,6 @@ export const fetchHistory = (cutId: number) =>
 export const fetchMoments = (projectId: number) =>
   call<BoardMoment[]>('GET', `/projects/${projectId}/moments?include_rejected=1&include_hidden=1`);
 
-/** Spoken words of a clip (whisper); `{ transcript: null }` when it has none. */
-export type ClipTranscript = { transcript: null } | { language: string; segments: { start: number; end: number; text: string }[] };
-export const fetchTranscript = (clipId: number) => call<ClipTranscript>('GET', `/clips/${clipId}/transcript`);
-
 /** Board state, not an edit: not logged, not undoable. */
 export const markSeen = (momentId: number, seen: boolean) =>
   call<{ id: number; seen: boolean }>('POST', `/moments/${momentId}/seen`, { seen });
@@ -73,9 +69,6 @@ export interface MomentPatch {
 /** The moment is the edit: in/out and speed are set on the moment (every panel using it follows). */
 export const patchMoment = (momentId: number, cutId: number, patch: MomentPatch) =>
   call<Mutation>('PATCH', `/moments/${momentId}`, { cut_id: cutId, ...patch });
-/** BE4: a new moment from a selection on a clip's timeline (yours: confirmed, tier solid). Its look fingerprint follows in the background. */
-export const createMoment = (clipId: number, cutId: number, startSec: number, endSec: number) =>
-  call<Mutation<{ id: number }>>('POST', `/clips/${clipId}/moments`, { cut_id: cutId, start_sec: startSec, end_sec: endSec });
 export const movePanel = (panelId: number, sceneId: number, position: number) =>
   call<Mutation>('POST', `/panels/${panelId}/move`, { scene_id: sceneId, position });
 export const placeMoment = (panelId: number, momentId: number) =>
