@@ -1,7 +1,9 @@
 # Board trim — watch, swap, reorder
 
-Status: **grilled 2026-12-20; BT1 (removal) specced, new mockup after it.** Replaces the 2026-11-27 "board views lock-in" outcome (its mockup
-`mockups/board-views.html` assumed a pool and is superseded). No slices yet except the removal slice sketch below; the
+Status: **grilled 2026-12-20; BT1 (removal) done; mockup ready for review** — [mockups/board-trim.html](../../mockups/board-trim.html)
+(serve: `npx tsx scripts/mockups/serve.ts 4318 mockups "$HOME/Video/ClipPilot Arrifana/.clippilot/proxies"`, data from
+`scripts/mockups/extract-mockup-data.ts`; usability faked from jitter). Replaces the 2026-11-27 "board views lock-in"
+outcome (its mockup `mockups/board-views.html` assumed a pool and is superseded). No slices yet except the removal slice sketch below; the
 rest gets written after the new mockup is approved. "Board fixes, part 3" (critic findings on the board) is dropped.
 
 ## Why

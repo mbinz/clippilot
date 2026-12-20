@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board trim</title>
+<!-- Board trim mockup (grill 2026-12-20, docs/specs/board-views.md): the board = watch, swap, reorder. Static; serve with
+     scripts/mockups/serve.ts so proxies play:
+       npx tsx scripts/mockups/serve.ts 4318 mockups "$HOME/Video/ClipPilot Arrifana/.clippilot/proxies"
+     Data: board-trim.data.js (gitignored) from scripts/mockups/extract-mockup-data.ts = the real Arrifana "Main" cut,
+     with ★ (user_tier ?? tier = hero) and look groups (SM-7) as the board computes them.
+     Mockup-only: the usability triage doesn't exist yet; it is faked from the measured jitter (top ~10 % = unusable,
+     next ~20 % = fixable by stabilizing). Edits change only this page (reload = reset). -->
+<style>
+  :root{
+    --bg:#0e0f12; --s1:#16181d; --s2:#1d2026; --line:#272a31; --line2:#363a43;
+    --text:#eceef2; --muted:#8a909c; --dim:#5d636e; --focus:#f4f5f7;
+    --ai:#a78bfa; --mine:#34d399; --attn:#fbbf24; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;overflow:hidden}
+  button{font:inherit;color:inherit}
+  .btn{background:var(--s2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:var(--line2)}
+  .btn.primary{background:var(--focus);border-color:var(--focus);color:#0e0f12;font-weight:600}
+  .btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+  .btn.ghost:hover{color:var(--text)}
+  .btn.on{color:var(--text);border-color:var(--line2)}
+  .muted{color:var(--muted)} .dim{color:var(--dim)}
+  .kbd{font-size:11px;color:var(--dim)}
+  .kbd b{font-weight:500;border:1px solid var(--line2);border-radius:4px;padding:0 4px;color:var(--muted)}
+  .spacer{flex:1}
+
+  #app{height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+  header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+  header h1{font-size:14px;margin:0;font-weight:600}
+  .len{font-variant-numeric:tabular-nums;color:var(--muted)} .len b{color:var(--text);font-weight:600}
+  .note{font-size:11px;color:var(--dim);max-width:420px;line-height:1.35}
+
+  /* ---------- board (watch + reorder) ---------- */
+  .ov{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:0}
+  nav{border-right:1px solid var(--line);padding:12px 8px;overflow:auto}
+  .scene-item{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;cursor:pointer;color:var(--muted)}
+  .scene-item:hover{background:var(--s1);color:var(--text)}
+  .scene-item.sel{background:var(--s2);color:var(--text)}
+  .scene-item .n{width:16px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .scene-item .t{margin-left:auto;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .scene-item.drop{outline:1px dashed var(--line2)}
+  main{overflow:auto;padding:18px 22px 60px}
+  .scene-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  h2{font-size:15px;margin:0;font-weight:600}
+  .grid{display:flex;flex-wrap:wrap;align-items:flex-start;row-gap:14px}
+
+  .panel{width:200px;cursor:pointer;flex:none;position:relative}
+  .th{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000}
+  .th img,.th video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .panel .th{outline:2px dashed var(--ai);outline-offset:1px}
+  .panel.mine .th{outline:2px solid var(--mine)}
+  .panel.empty .th{outline:2px dashed var(--attn);background:var(--s1);display:grid;place-items:center;color:var(--attn);font-size:12px}
+  .panel.dragging{opacity:.35}
+  .badge{position:absolute;font-size:11px;padding:0 6px;border-radius:5px;background:rgba(0,0,0,.65);font-variant-numeric:tabular-nums}
+  .badge.no{left:6px;top:6px} .badge.len{right:6px;bottom:6px} .badge.star{left:6px;bottom:6px;color:var(--text)}
+  .panel .del{position:absolute;right:6px;top:6px;display:none;border:0;background:rgba(0,0,0,.7);border-radius:6px;width:22px;height:22px;cursor:pointer;color:var(--muted)}
+  .panel:hover .del{display:block}
+  .panel .del:hover{color:var(--bad)}
+  .slot{width:14px;align-self:stretch;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:6px;color:transparent;aspect-ratio:auto;height:113px}
+  .grid:hover .slot,.grid.dragging .slot{color:var(--dim)}
+  .slot:hover,.slot.over{color:var(--text)!important;background:var(--s1)}
+  .slot.over{outline:1px dashed var(--line2)}
+
+  /* ---------- watch (player) ---------- */
+  .watch{position:fixed;inset:0;background:rgba(5,6,8,.94);display:flex;flex-direction:column;z-index:40}
+  .watch .top{display:flex;align-items:center;gap:12px;padding:12px 18px}
+  .watch .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 18px}
+  .watch .stage video{max-width:100%;max-height:100%;border-radius:10px;background:#000}
+  .watch .cap{position:absolute;left:34px;top:70px;font-size:20px;font-weight:600;text-shadow:0 2px 12px #000;transition:opacity .4s}
+  .watch .bar{display:flex;gap:3px;padding:10px 18px 4px;overflow-x:auto}
+  .watch .bar .seg{flex:none;height:44px;border-radius:4px;overflow:hidden;position:relative;cursor:pointer;opacity:.5;outline:2px solid transparent}
+  .watch .bar .seg img{height:100%;width:auto;display:block}
+  .watch .bar .seg.cur{opacity:1;outline-color:var(--focus)}
+  .watch .bar .sep{flex:none;width:10px}
+  .watch .bottom{display:flex;align-items:center;gap:12px;padding:8px 18px 16px}
+
+  /* ---------- swap (panel focus) ---------- */
+  .swap{grid-row:1/-1;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;height:100vh}
+  .two .side{min-height:0}
+  .strip{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);overflow-x:auto}
+  .strip .sname{color:var(--muted);margin-right:6px;white-space:nowrap}
+  .strip .p{width:96px;flex:none;cursor:pointer}
+  .strip .p .th{outline:2px dashed var(--ai);outline-offset:1px}
+  .strip .p.mine .th{outline:2px solid var(--mine)}
+  .strip .p.empty .th{outline:2px dashed var(--attn);background:var(--s1)}
+  .strip .p.sel .th{outline:2px solid var(--focus)}
+  .swap-h{display:flex;align-items:center;gap:10px;padding:10px 16px 0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:10px 16px;min-height:0}
+  .side{display:flex;flex-direction:column;min-height:0;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .side.cur{border-color:var(--line2)}
+  .side .lbl{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+  .side .lbl .tag{text-transform:none;letter-spacing:0;padding:0 6px;border-radius:5px;font-size:11px}
+  .tag.ai{color:var(--ai);border:1px dashed var(--ai)} .tag.mine{color:var(--mine);border:1px solid var(--mine)}
+  .player{position:relative;flex:1;min-height:0;background:#000;border-radius:8px;overflow:hidden}
+  .player video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .player .emptyp{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+  .clipbar{position:relative;height:22px;margin:10px 2px 4px;background:var(--s2);border-radius:5px}
+  .clipbar .rng{position:absolute;top:0;bottom:0;border:2px solid var(--focus);border-radius:5px;background:rgba(244,245,247,.08)}
+  .clipbar .h{position:absolute;top:-2px;bottom:-2px;width:10px;cursor:ew-resize}
+  .clipbar .h.a{left:-6px} .clipbar .h.b{right:-6px}
+  .clipbar .ph{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text);pointer-events:none}
+  .clipbar.ro .rng{border-color:var(--line2)}
+  .meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .tools{display:flex;align-items:center;gap:6px;margin-top:8px}
+  .cands{border-top:1px solid var(--line);padding:8px 16px 12px;overflow-x:auto}
+  .cands .row{display:flex;align-items:flex-start;gap:8px}
+  .group{flex:none}
+  .group .gh{font-size:11px;color:var(--muted);margin:0 0 5px 2px;white-space:nowrap}
+  .group .tiles{display:flex;gap:6px}
+  .gsep{width:1px;align-self:stretch;background:var(--line);margin:0 6px;flex:none}
+  .tile{width:128px;flex:none;cursor:pointer;position:relative}
+  .tile .th{outline:2px solid transparent;outline-offset:1px}
+  .tile.sel .th{outline-color:var(--focus)}
+  .tile.hiddenk .th{filter:grayscale(1) brightness(.6)}
+  .fix{position:absolute;right:5px;top:5px;font-size:10px;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.7);color:var(--muted)}
+  .more{align-self:center;flex:none;color:var(--muted);cursor:pointer;padding:0 8px;white-space:nowrap}
+  .more:hover{color:var(--text)}
+
+  /* full screen compare */
+  .fs .strip,.fs .cands,.fs .swap-h,.fs .clipbar,.fs .tools,.fs .meta{display:none}
+  .two{grid-row:3}
+  .fs .two{grid-row:1/-1;padding:12px;background:#000}
+  .fs .side{background:#000;border-color:#000}
+
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--s2);border:1px solid var(--line2);border-radius:10px;padding:8px 14px;display:flex;gap:14px;align-items:center;z-index:60}
+  .toast a{color:var(--text);font-weight:600;cursor:pointer;text-decoration:underline}
+  .help{position:fixed;right:14px;bottom:14px;max-width:300px;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--muted);z-index:30}
+  .help b{color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="board-trim.data.js"></script>
+<script>
+const D = window.DATA;
+const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+// ---------- data ----------
+const clipById = new Map(D.clips.map((c) => [c.id, c]));
+const mom = new Map(D.moments.map((m) => [m.id, { ...m }]));
+for (const m of mom.values()) m.star = (m.user_tier ?? m.tier) === 'hero';
+// fake usability triage from jitter (mockup-only)
+const js = [...mom.values()].map((m) => m.jitter_score ?? 0).sort((a, b) => a - b);
+const q = (p) => js[Math.floor(p * (js.length - 1))];
+const UNUSABLE = q(0.9), FIXABLE = q(0.7);
+for (const m of mom.values()) {
+  const j = m.jitter_score ?? 0;
+  m.use = m.issues.includes('blur') || j >= UNUSABLE ? 'unusable' : j >= FIXABLE ? 'fixable' : 'usable';
+}
+const recOf = (m) => { const c = clipById.get(m.clip_id); return (c?.recorded_at ? Date.parse(c.recorded_at) / 1000 : 0) + m.start_sec; };
+const evOf = (m) => clipById.get(m.clip_id)?.event_id ?? null;
+const proxyOf = (m) => { const c = clipById.get(m.clip_id); return c?.proxy ? `proxies/${encodeURIComponent(c.proxy)}` : null; };
+
+let nextId = 100000;
+const S = {
+  scenes: D.cut.scenes.map((s) => ({ id: s.id, name: s.name, event_id: s.event_id, panels: s.panels.map((p) => ({ id: p.id, moment_id: p.moment_id, mine: p.source === 'user' })) })),
+  scene: 0, view: 'board', panel: null, right: null, replaced: null, showHidden: false, fs: false, watch: null, undo: [],
+};
+const used = () => new Set(S.scenes.flatMap((s) => s.panels.map((p) => p.moment_id)).filter(Boolean));
+const lenOf = (p) => { const m = mom.get(p.moment_id); return m ? (m.end_sec - m.start_sec) / (m.speed ?? m.suggested_speed ?? 1) : 0; };
+const sceneLen = (s) => s.panels.reduce((t, p) => t + lenOf(p), 0);
+const snap = () => JSON.stringify({ scenes: S.scenes, mom: [...mom.values()].map((m) => [m.id, m.start_sec, m.end_sec, m.star, m.status]) });
+function act(label, fn) {
+  S.undo.push({ label, state: snap() });
+  fn();
+  toast(label);
+  render();
+}
+function undo() {
+  const u = S.undo.pop(); if (!u) return;
+  const st = JSON.parse(u.state);
+  S.scenes = st.scenes;
+  for (const [id, a, b, star, status] of st.mom) Object.assign(mom.get(id), { start_sec: a, end_sec: b, star, status });
+  toast(`Undone: ${u.label}`, false);
+  render();
+}
+let toastT;
+function toast(msg, withUndo = true) {
+  document.querySelector('.toast')?.remove();
+  const t = $(`<div class="toast"><span>${esc(msg)}</span>${withUndo ? '<a>Undo</a>' : ''}<span class="kbd"><b>⌘Z</b></span></div>`);
+  t.querySelector('a')?.addEventListener('click', undo);
+  document.body.append(t);
+  clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3500);
+}
+
+// ---------- shared bits ----------
+function thumb(m, { play = 'hover' } = {}) {
+  const el = $(`<div class="th">${D.thumbs[m.id] ? `<img src="${D.thumbs[m.id]}">` : ''}</div>`);
+  if (play === 'hover' && proxyOf(m)) {
+    let v;
+    el.addEventListener('mouseenter', () => {
+      const vid = $(`<video muted playsinline src="${proxyOf(m)}#t=${m.start_sec}"></video>`);
+      vid.playbackRate = 2;
+      vid.addEventListener('timeupdate', () => { if (vid.currentTime >= m.end_sec) vid.currentTime = m.start_sec; });
+      vid.play().catch(() => {});
+      el.append(vid);
+      v = vid;
+    });
+    el.addEventListener('mouseleave', () => { v?.remove(); v = null; });
+  }
+  return el;
+}
+function loopVideo(m, { muted = true } = {}) {
+  const v = $(`<video playsinline ${muted ? 'muted' : ''} src="${proxyOf(m)}#t=${m.start_sec}"></video>`);
+  v.addEventListener('timeupdate', () => { if (v.currentTime >= m.end_sec || v.currentTime < m.start_sec - 0.3) v.currentTime = m.start_sec; });
+  v.addEventListener('loadedmetadata', () => v.play().catch(() => {}));
+  return v;
+}
+
+// ---------- board: watch + reorder ----------
+function renderBoard(root) {
+  const total = S.scenes.reduce((t, s) => t + sceneLen(s), 0);
+  root.append($(`<header>
+    <h1>03 Arrifana · Main</h1>
+    <span class="len"><b>${fmt(total)}</b> / ${fmt(D.cut.brief?.target_sec ?? 0)}</span>
+    <span class="spacer"></span>
+    <span class="note">Mockup: real Arrifana cut. Usability (fixable / unusable) is faked from jitter until the triage exists.</span>
+    <button class="btn primary" id="playcut">▶ Watch the cut</button>
+  </header>`));
+  root.querySelector('#playcut').onclick = () => openWatch(0, 0);
+
+  const ov = $(`<div class="ov"><nav></nav><main></main></div>`);
+  const nav = ov.querySelector('nav');
+  S.scenes.forEach((s, i) => {
+    const it = $(`<div class="scene-item ${i === S.scene ? 'sel' : ''}" draggable="true"><span class="n">${i + 1}</span><span>${esc(s.name)}</span><span class="t">${fmt(sceneLen(s))}</span></div>`);
+    it.onclick = () => { S.scene = i; render(); };
+    // reorder scenes by drag; drop a panel on a scene = move it to the end of that scene
+    it.addEventListener('dragstart', (e) => e.dataTransfer.setData('x/scene', String(i)));
+    it.addEventListener('dragover', (e) => { e.preventDefault(); it.classList.add('drop'); });
+    it.addEventListener('dragleave', () => it.classList.remove('drop'));
+    it.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const si = e.dataTransfer.getData('x/scene'), pid = e.dataTransfer.getData('x/panel');
+      if (si !== '') act('Move scene', () => { const [x] = S.scenes.splice(+si, 1); S.scenes.splice(i, 0, x); S.scene = i; });
+      else if (pid) act(`Move panel to ${s.name}`, () => { const from = S.scenes[S.scene]; const k = from.panels.findIndex((p) => p.id === +pid); const [p] = from.panels.splice(k, 1); s.panels.push(p); });
+    });
+    nav.append(it);
+  });
+  nav.append($(`<p class="kbd" style="margin:14px 8px 0">Drag scenes to reorder. Drop a panel on a scene to move it there. New scenes: ask in chat.</p>`));
+
+  const sc = S.scenes[S.scene];
+  const main = ov.querySelector('main');
+  const h = $(`<div class="scene-h"><h2>${esc(sc.name)}</h2><span class="muted">${sc.panels.length} shots · ${fmt(sceneLen(sc))}</span><span class="spacer"></span>
+    <button class="btn" id="playscene">▶ Watch scene</button>
+    <button class="btn ghost" id="dropscene" title="Remove the scene from the cut">Drop scene</button></div>`);
+  h.querySelector('#playscene').onclick = () => openWatch(S.scene, 0, true);
+  h.querySelector('#dropscene').onclick = () => act(`Drop scene ${sc.name}`, () => { S.scenes.splice(S.scene, 1); S.scene = Math.max(0, S.scene - 1); });
+  main.append(h);
+
+  const grid = $(`<div class="grid"></div>`);
+  const slot = (i) => {
+    const el = $(`<div class="slot" title="Add a shot here">＋</div>`);
+    el.onclick = () => act('Add empty panel', () => { const p = { id: nextId++, moment_id: null, mine: true }; sc.panels.splice(i, 0, p); openSwap(p.id, false); });
+    el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('over'); });
+    el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('drop', (e) => {
+      e.preventDefault(); grid.classList.remove('dragging');
+      const pid = +e.dataTransfer.getData('x/panel'); const k = sc.panels.findIndex((p) => p.id === pid);
+      if (k < 0 || k === i || k === i - 1) return render();
+      act(`Move panel ${k + 1}`, () => { const [p] = sc.panels.splice(k, 1); sc.panels.splice(k < i ? i - 1 : i, 0, p); });
+    });
+    return el;
+  };
+  sc.panels.forEach((p, i) => {
+    grid.append(slot(i));
+    const m = mom.get(p.moment_id);
+    const el = $(`<div class="panel ${p.mine ? 'mine' : ''} ${m ? '' : 'empty'}" draggable="true" title="${esc(m?.description ?? 'Empty: pick a shot')}"></div>`);
+    const th = m ? thumb(m) : $(`<div class="th">pick a shot</div>`);
+    th.append($(`<span class="badge no">${i + 1}</span>`));
+    if (m) th.append($(`<span class="badge len">${(m.speed ?? m.suggested_speed) !== 1 ? '🐢 ' : ''}${lenOf(p).toFixed(1)} s</span>`));
+    if (m?.star) th.append($(`<span class="badge star">★</span>`));
+    el.append(th);
+    const del = $(`<button class="del" title="Delete panel">✕</button>`);
+    del.onclick = (e) => { e.stopPropagation(); act(`Delete panel ${i + 1}`, () => sc.panels.splice(i, 1)); };
+    el.append(del);
+    el.onclick = () => openSwap(p.id);
+    el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('x/panel', String(p.id)); el.classList.add('dragging'); grid.classList.add('dragging'); });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); grid.classList.remove('dragging'); });
+    grid.append(el);
+  });
+  grid.append(slot(sc.panels.length));
+  main.append(grid);
+  root.append(ov);
+  root.append($(`<div class="help"><b>Board = watch, swap, reorder.</b> Watch a scene or the whole cut. Click a shot to swap it.
+    Drag shots between the gaps to reorder; ＋ in a gap adds a shot. Hover plays.</div>`));
+}
+
+// ---------- watch ----------
+function openWatch(sceneIdx, panelIdx, sceneOnly = false) {
+  S.watch = { sceneIdx, panelIdx, sceneOnly, paused: false };
+  render();
+}
+function renderWatch(root) {
+  const W = S.watch;
+  const seq = [];
+  S.scenes.forEach((s, si) => { if (W.sceneOnly && si !== W.sceneIdx) return; s.panels.forEach((p, pi) => { if (mom.get(p.moment_id)) seq.push({ s, si, p, pi }); }); });
+  let k = Math.max(0, seq.findIndex((x) => x.si === W.sceneIdx && x.pi === W.panelIdx));
+  const el = $(`<div class="watch">
+    <div class="top"><b>${W.sceneOnly ? esc(S.scenes[W.sceneIdx].name) : 'Whole cut'}</b><span class="muted" id="where"></span><span class="spacer"></span>
+      <span class="kbd"><b>Space</b> pause · <b>←</b><b>→</b> shot · <b>S</b> swap this shot · <b>Esc</b> close</span>
+      <button class="btn ghost" id="close">✕</button></div>
+    <div class="stage"><video playsinline></video><div class="cap"></div></div>
+    <div class="bar"></div>
+    <div class="bottom"><button class="btn" id="pp">❚❚</button><span class="muted" id="intent"></span><span class="spacer"></span>
+      <button class="btn primary" id="swapit">Swap this shot</button></div></div>`);
+  const v = el.querySelector('video'), bar = el.querySelector('.bar'), cap = el.querySelector('.cap');
+  let lastScene = null;
+  seq.forEach((x, i) => {
+    if (i > 0 && seq[i - 1].si !== x.si) bar.append($(`<div class="sep"></div>`));
+    const seg = $(`<div class="seg"><img src="${D.thumbs[x.p.moment_id] ?? ''}"></div>`);
+    seg.onclick = () => go(i);
+    bar.append(seg);
+  });
+  const segs = [...bar.querySelectorAll('.seg')];
+  function go(i) {
+    if (i >= seq.length) { v.pause(); el.querySelector('#where').textContent = 'End'; return; }
+    k = i; const x = seq[k], m = mom.get(x.p.moment_id);
+    W.sceneIdx = x.si; W.panelIdx = x.pi;
+    segs.forEach((s, j) => s.classList.toggle('cur', j === k));
+    segs[k].scrollIntoView({ inline: 'center', block: 'nearest' });
+    el.querySelector('#where').textContent = `${x.s.name} · shot ${x.pi + 1} of ${x.s.panels.length}`;
+    el.querySelector('#intent').textContent = m.description;
+    if (x.si !== lastScene) { cap.textContent = x.s.name; cap.style.opacity = 1; setTimeout(() => (cap.style.opacity = 0), 1800); lastScene = x.si; }
+    v.src = `${proxyOf(m)}#t=${m.start_sec}`;
+    v.playbackRate = m.speed ?? m.suggested_speed ?? 1;
+    v.onloadedmetadata = () => { v.currentTime = m.start_sec; v.playbackRate = m.speed ?? m.suggested_speed ?? 1; if (!W.paused) v.play().catch(() => {}); };
+    v.ontimeupdate = () => { if (v.currentTime >= m.end_sec) go(k + 1); };
+  }
+  el.querySelector('#close').onclick = () => { S.watch = null; render(); };
+  el.querySelector('#pp').onclick = () => { W.paused = !W.paused; W.paused ? v.pause() : v.play(); el.querySelector('#pp').textContent = W.paused ? '▶' : '❚❚'; };
+  el.querySelector('#swapit').onclick = () => { const x = seq[k]; S.watch = null; S.scene = x.si; openSwap(x.p.id); };
+  el._keys = (e) => {
+    if (e.key === ' ') { e.preventDefault(); el.querySelector('#pp').click(); }
+    else if (e.key === 'ArrowRight') go(Math.min(k + 1, seq.length - 1));
+    else if (e.key === 'ArrowLeft') go(Math.max(k - 1, 0));
+    else if (e.key === 's' || e.key === 'S') el.querySelector('#swapit').click();
+    else if (e.key === 'Escape') el.querySelector('#close').click();
+  };
+  root.append(el);
+  if (seq.length) go(k);
+}
+
+// ---------- swap ----------
+function findPanel(id) {
+  for (const [si, s] of S.scenes.entries()) { const pi = s.panels.findIndex((p) => p.id === id); if (pi >= 0) return { s, si, p: s.panels[pi], pi }; }
+  return null;
+}
+/** Candidates for a panel: similar takes of its moment, then the event's ★ moments; unused only (except the one just
+ *  replaced). Hidden: unusable or 👎. An empty panel gets the event's usable moments grouped by similar takes, ★ first. */
+function candidates(panel, scene) {
+  const u = used(); const cur = mom.get(panel.moment_id);
+  const ev = cur ? evOf(cur) : scene.event_id;
+  const ok = (m) => m.id !== panel.moment_id && (!u.has(m.id) || m.id === S.replaced);
+  const hidden = (m) => m.use === 'unusable' || m.status === 'rejected';
+  const near = cur ? recOf(cur) : null;
+  const order = (a, b) => (b.star - a.star) || (near == null ? recOf(a) - recOf(b) : Math.abs(recOf(a) - near) - Math.abs(recOf(b) - near));
+  const all = [...mom.values()].filter((m) => evOf(m) === ev && ok(m));
+  if (cur) {
+    const sim = cur.group != null ? all.filter((m) => m.group === cur.group) : [];
+    const stars = all.filter((m) => m.star && !sim.includes(m));
+    return {
+      groups: [
+        { name: cur.group != null ? `Similar takes · ${sim.filter((m) => !hidden(m)).length}` : 'No similar takes', items: sim.filter((m) => !hidden(m)).sort(order) },
+        { name: `★ from ${esc(D.events.find((e) => e.id === ev)?.name ?? 'this event')}`, items: stars.filter((m) => !hidden(m)).sort(order) },
+      ],
+      hidden: [...sim, ...stars].filter(hidden),
+    };
+  }
+  const byGroup = new Map();
+  for (const m of all.filter((m) => !hidden(m))) { const key = m.group ?? `solo${m.id}`; (byGroup.get(key) ?? byGroup.set(key, []).get(key)).push(m); }
+  const rows = [...byGroup.values()].map((ms) => ms.sort(order))
+    .sort((a, b) => (b.some((m) => m.star) - a.some((m) => m.star)) || recOf(a[0]) - recOf(b[0]));
+  const multi = rows.filter((r) => r.length > 1), solo = rows.filter((r) => r.length === 1).flat();
+  return {
+    groups: [...multi.map((r, i) => ({ name: `Similar takes ${i + 1} · ${r.length}`, items: r })), ...(solo.length ? [{ name: `Single takes · ${solo.length}`, items: solo }] : [])],
+    hidden: all.filter(hidden),
+  };
+}
+function openSwap(panelId, keepRight = false) {
+  S.view = 'swap'; S.panel = panelId; S.fs = false; S.showHidden = false;
+  if (!keepRight) { S.right = null; S.replaced = null; }
+  render();
+}
+function renderSwap(root) {
+  const f = findPanel(S.panel); if (!f) { S.view = 'board'; return render(); }
+  const { s, si, p, pi } = f;
+  const cur = mom.get(p.moment_id);
+  const c = candidates(p, s);
+  const flat = [...c.groups.flatMap((g) => g.items), ...(S.showHidden ? c.hidden : [])];
+  if (!S.right || !flat.some((m) => m.id === S.right)) S.right = flat[0]?.id ?? null;
+  const right = mom.get(S.right);
+
+  const el = $(`<div class="swap ${S.fs ? 'fs' : ''}"></div>`);
+  // strip
+  const strip = $(`<div class="strip"><button class="btn ghost" id="back">← Board</button><span class="sname">${esc(s.name)}</span></div>`);
+  s.panels.forEach((q, i) => {
+    const m = mom.get(q.moment_id);
+    const t = $(`<div class="p ${q.mine ? 'mine' : ''} ${m ? '' : 'empty'} ${q.id === p.id ? 'sel' : ''}" title="Shot ${i + 1}"></div>`);
+    t.append(m ? thumb(m) : $(`<div class="th"></div>`));
+    t.onclick = () => openSwap(q.id);
+    strip.append(t);
+  });
+  strip.querySelector('#back').onclick = () => { S.view = 'board'; render(); };
+  el.append(strip);
+  el.append($(`<div class="swap-h"><b>Shot ${pi + 1} of ${s.panels.length}</b><span class="muted">${esc(cur?.description ?? 'Empty — pick a shot from the event')}</span><span class="spacer"></span>
+    <span class="kbd"><b>←</b><b>→</b> candidate · <b>Enter</b> use · <b>Tab</b> next shot · <b>F</b> full screen · <b>Esc</b> board</span></div>`));
+
+  const two = $(`<div class="two"></div>`);
+  // left = current
+  const L = $(`<div class="side cur"><div class="lbl">In the cut ${cur ? `<span class="tag ${p.mine ? 'mine' : 'ai'}">${p.mine ? '✓ yours' : 'AI'}</span>` : ''}</div><div class="player"></div></div>`);
+  if (cur) {
+    L.querySelector('.player').append(loopVideo(cur, { muted: false }));
+    L.append(clipBar(cur, L.querySelector('video'), true));
+    L.append(metaLine(cur));
+    L.append(tools(cur, p, s, true));
+  } else L.querySelector('.player').append($(`<div class="emptyp">Empty shot</div>`));
+  // right = candidate
+  const R = $(`<div class="side"><div class="lbl">Candidate<span class="spacer"></span><button class="btn primary" id="use" ${right ? '' : 'disabled'}>Use this</button></div><div class="player"></div></div>`);
+  if (right) {
+    R.querySelector('.player').append(loopVideo(right));
+    R.append(clipBar(right, R.querySelector('video'), false));
+    R.append(metaLine(right));
+    R.append(tools(right, p, s, false));
+  } else R.querySelector('.player').append($(`<div class="emptyp">No candidates</div>`));
+  R.querySelector('#use').onclick = () => useRight(p);
+  two.append(L, R);
+  el.append(two);
+
+  // candidates
+  const cands = $(`<div class="cands"><div class="row"></div></div>`);
+  const row = cands.querySelector('.row');
+  c.groups.forEach((g, gi) => {
+    if (!g.items.length && gi > 0) return;
+    if (gi > 0) row.append($(`<div class="gsep"></div>`));
+    const grp = $(`<div class="group"><div class="gh">${g.name}</div><div class="tiles"></div></div>`);
+    if (!g.items.length) grp.querySelector('.tiles').append($(`<span class="dim" style="padding:20px 8px">none unused</span>`));
+    g.items.forEach((m) => grp.querySelector('.tiles').append(candTile(m, false)));
+    row.append(grp);
+  });
+  if (c.hidden.length) {
+    if (S.showHidden) {
+      row.append($(`<div class="gsep"></div>`));
+      const grp = $(`<div class="group"><div class="gh">Hidden · unusable or 👎 · <a class="more" style="padding:0" id="hide">hide</a></div><div class="tiles"></div></div>`);
+      c.hidden.forEach((m) => grp.querySelector('.tiles').append(candTile(m, true)));
+      grp.querySelector('#hide').onclick = () => { S.showHidden = false; render(); };
+      row.append(grp);
+    } else {
+      const more = $(`<span class="more">+ ${c.hidden.length} hidden</span>`);
+      more.onclick = () => { S.showHidden = true; render(); };
+      row.append(more);
+    }
+  }
+  el.append(cands);
+  root.append(el);
+
+  function candTile(m, isHidden) {
+    const t = $(`<div class="tile ${m.id === S.right ? 'sel' : ''} ${isHidden ? 'hiddenk' : ''}" title="${esc(m.description)}"></div>`);
+    const th = thumb(m);
+    if (m.star) th.append($(`<span class="badge star">★</span>`));
+    if (m.use === 'fixable') th.append($(`<span class="fix" title="Fixable in post: stabilize">fixable</span>`));
+    if (m.status === 'rejected') th.append($(`<span class="fix" style="color:var(--bad)">👎</span>`));
+    th.append($(`<span class="badge len">${(m.end_sec - m.start_sec).toFixed(1)} s</span>`));
+    t.append(th);
+    t.onclick = () => { S.right = m.id; render(); };
+    return t;
+  }
+  el._keys = (e) => {
+    const i = flat.findIndex((m) => m.id === S.right);
+    if (e.key === 'ArrowRight' && i < flat.length - 1) { S.right = flat[i + 1].id; render(); }
+    else if (e.key === 'ArrowLeft' && i > 0) { S.right = flat[i - 1].id; render(); }
+    else if (e.key === 'Enter' && right) useRight(p);
+    else if (e.key === 'f' || e.key === 'F') { S.fs = !S.fs; render(); }
+    else if (e.key === 'Tab') { e.preventDefault(); const n = s.panels[pi + (e.shiftKey ? -1 : 1)]; if (n) openSwap(n.id); }
+    else if (e.key === 'Escape') { if (S.fs) S.fs = false; else S.view = 'board'; render(); }
+  };
+}
+function useRight(p) {
+  const prev = p.moment_id, next = S.right;
+  act(prev ? 'Swap shot' : 'Fill shot', () => { p.moment_id = next; p.mine = true; S.replaced = prev; S.right = prev ?? null; });
+}
+function metaLine(m) {
+  const c = clipById.get(m.clip_id);
+  return $(`<div class="meta"><span>${(m.end_sec - m.start_sec).toFixed(1)} s</span><span>·</span><span>${esc(c?.file ?? '')}</span>
+    ${m.use === 'fixable' ? '<span>· fixable in post (stabilize)</span>' : ''}${m.use === 'unusable' ? '<span style="color:var(--bad)">· unusable</span>' : ''}</div>`);
+}
+function tools(m, p, s, isLeft) {
+  const t = $(`<div class="tools">
+    <button class="btn ${m.star ? 'on' : ''}" data-a="star">${m.star ? '★ Starred' : '☆ Star'}</button>
+    <button class="btn" data-a="bad" title="Never use this moment">👎</button>
+    <span class="spacer"></span>
+    <button class="btn ghost" data-a="finder" title="Show in Finder">⋯</button></div>`);
+  t.querySelector('[data-a=star]').onclick = () => act(m.star ? 'Unstar' : '★ Star', () => { m.star = !m.star; });
+  t.querySelector('[data-a=bad]').onclick = () => act('👎 Never use', () => {
+    m.status = 'rejected';
+    if (isLeft) p.moment_id = null;
+    if (S.right === m.id) S.right = null;
+  });
+  t.querySelector('[data-a=finder]').onclick = () => toast('Show in Finder (not in the mockup)', false);
+  return t;
+}
+/** Coarse trim on the clip bar (left side only): drag the range edges. Right side shows its range read-only. */
+function clipBar(m, video, editable) {
+  const c = clipById.get(m.clip_id); const L = c?.duration_sec || m.end_sec + 1;
+  const bar = $(`<div class="clipbar ${editable ? '' : 'ro'}"><div class="rng">${editable ? '<div class="h a"></div><div class="h b"></div>' : ''}</div><div class="ph"></div></div>`);
+  const rng = bar.querySelector('.rng'), ph = bar.querySelector('.ph');
+  const place = () => { rng.style.left = `${(m.start_sec / L) * 100}%`; rng.style.width = `${((m.end_sec - m.start_sec) / L) * 100}%`; };
+  place();
+  video?.addEventListener('timeupdate', () => { ph.style.left = `${(video.currentTime / L) * 100}%`; });
+  if (editable) for (const side of ['a', 'b']) {
+    bar.querySelector(`.h.${side}`).addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const before = [m.start_sec, m.end_sec]; const box = bar.getBoundingClientRect();
+      const move = (ev) => {
+        const t = Math.max(0, Math.min(L, ((ev.clientX - box.left) / box.width) * L));
+        if (side === 'a') m.start_sec = Math.min(t, m.end_sec - 0.5); else m.end_sec = Math.max(t, m.start_sec + 0.5);
+        place();
+      };
+      const up = () => {
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+        const after = [m.start_sec, m.end_sec]; [m.start_sec, m.end_sec] = before;
+        if (after[0] !== before[0] || after[1] !== before[1]) act('Trim', () => { [m.start_sec, m.end_sec] = after; });
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', up);
+    });
+  }
+  return bar;
+}
+
+// ---------- render ----------
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  app._keys = null;
+  if (S.view === 'swap') { renderSwap(app); app._keys = app.lastElementChild?._keys; }
+  else renderBoard(app);
+  document.querySelectorAll('.watch').forEach((w) => w.parentElement.remove());
+  if (S.watch) renderWatch(document.body.appendChild(document.createElement('div')));
+}
+addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); return undo(); }
+  const w = document.querySelector('.watch');
+  if (w) return w._keys?.(e);
+  document.getElementById('app')._keys?.(e);
+});
+render();
+</script>
+</body>
+</html>

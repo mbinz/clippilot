@@ -6,16 +6,29 @@ import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { lookGroups } from '../../src/core/look/similar.js';
 const db = new Database('.clippilot/clippilot.db', { readonly: true });
 const events = db.prepare('select id, trim(name) name from events order by sort_order').all();
 const clips = db.prepare('select id, event_id, file_path, proxy_path, duration_sec, fps, recorded_at, ai_summary, hidden from clips order by recorded_at').all() as any[];
-const moments = db.prepare('select id, clip_id, start_sec, end_sec, description, tier, shot, role, issues, slowmo, suggested_speed, audio_keep, audio_type, status, reject_reason from highlights order by clip_id, start_sec').all() as any[];
+const moments = db.prepare('select id, clip_id, start_sec, end_sec, description, tier, shot, role, issues, slowmo, suggested_speed, audio_keep, audio_type, status, reject_reason, user_tier, jitter_score, shake_status, look_vec from highlights order by clip_id, start_sec').all() as any[];
 const thumbs: Record<string,string> = {};
 for (const m of moments) {
   const t = db.prepare('select file_path from thumbnails where clip_id=? order by abs(timestamp_sec-?) limit 1').get(m.clip_id, (m.start_sec+m.end_sec)/2) as any;
   if (t) thumbs[m.id] = 'data:image/jpeg;base64,' + (await sharp(t.file_path).resize(240).jpeg({ quality: 62 }).toBuffer()).toString('base64');
   m.issues = JSON.parse(m.issues || '[]');
 }
+// look groups (SM-7) as the board computes them: same event, not out, fresh fingerprint
+const clipById = new Map(clips.map((c) => [c.id, c]));
+const groups = lookGroups(moments.map((m) => {
+  const c = clipById.get(m.clip_id);
+  const v: Buffer | null = m.look_vec;
+  return {
+    id: m.id, event_id: c?.event_id ?? null, out: m.status === 'rejected' || !!c?.hidden,
+    rec_sec: (c?.recorded_at ? Date.parse(c.recorded_at) / 1000 : 0) + m.start_sec,
+    vec: v ? new Float32Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)) : null,
+  };
+}));
+for (const m of moments) { m.group = groups.get(m.id) ?? null; delete m.look_vec; }
 const story = db.prepare("select id, name, brief, brief_state from stories order by (name = 'Main') desc, id limit 1").get() as any;
 const cut = story && {
   name: story.name,

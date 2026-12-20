@@ -23,8 +23,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 ### Now
 - [x] **Board trim** BT1 removal slice — done 2026-12-20 (pool, seen, ghost, create moment, descriptions, speed,
   intent, per-side full screen, hide clip gone; 1383 tests)
-- [ ] **Board trim** next: a **new mockup** (the 2026-11-27 one is
-  superseded), then slices — [spec](docs/specs/board-views.md#bt1--removal-slice-first-before-anything-new)
+- [ ] **Board trim** next: **mockup ready for review** (`mockups/board-trim.html`: watch / swap / reorder on the real
+  Arrifana cut), then slices — [spec](docs/specs/board-views.md#bt1--removal-slice-first-before-anything-new)
 - [ ] **Agent fixes** — story order ≠ recording order (draft rules); usability triage `usable | fixable | unusable` in
   `analyze`; ★ as a rule within a similar group; re-draft untouched panels on request — grill/spec per item
 - [ ] **Odeceixe end to end** — brief → draft → board on `~/Video/ClipPilot Odeceixe`; proves the loop on a second
