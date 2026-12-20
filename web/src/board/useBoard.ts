@@ -197,8 +197,6 @@ export function useBoard(projectId: number | undefined) {
       deleteScene: (id: number, name: string) => act(`Delete scene "${name}"`, () => api.deleteScene(id)),
       addPanel: (sceneId: number, input: { intent?: string; moment_id?: number; position?: number }, label = 'Add panel') =>
         act(label, () => api.addPanel(sceneId, input)),
-      patchPanel: (id: number, patch: { intent?: string }, label: string) =>
-        act(label, () => api.patchPanel(id, patch)),
       patchMoment: (id: number, patch: api.MomentPatch, label: string) =>
         act(label, () => api.patchMoment(id, cutId!, patch)),
       movePanel: (id: number, sceneId: number, position: number) => act('Move panel', () => api.movePanel(id, sceneId, position)),
@@ -207,8 +205,6 @@ export function useBoard(projectId: number | undefined) {
       deletePanel: (id: number, no: number) => act(`Delete panel ${no}`, () => api.deletePanel(id)),
       rejectMoment: (id: number, reason: string) => act(`\u{1F44E} ${reason}`, () => api.rejectMoment(id, cutId!, reason)),
       unrejectMoment: (id: number) => act('Undo \u{1F44E}', () => api.unrejectMoment(id, cutId!)),
-      hideClip: (id: number, name: string) => act(`Hide clip ${name}`, () => api.hideClip(id, cutId!)),
-      unhideClip: (id: number, name: string) => act(`Unhide clip ${name}`, () => api.unhideClip(id, cutId!)),
       saveBrief: (brief: Parameters<typeof api.saveBrief>[1], state: 'proposed' | 'confirmed') =>
         act(state === 'confirmed' ? 'Confirm brief' : 'Save brief', () => api.saveBrief(cutId!, brief, state)),
     },

@@ -8,8 +8,7 @@ import { isHero, isOut, type UsageEntry } from '../../board/pool';
 import { REASONS, btn, btnAttn, btnDanger, btnGhost, btnPrimary, kbd, tagAi, tagMine } from './ui';
 import { ClipPlayer } from './ClipPlayer';
 import { MomentTile } from './MomentTile';
-import { SpeedSegment, kindLabel } from './MomentBits';
-import { InlineText } from './InlineText';
+import { kindLabel } from './MomentBits';
 
 export interface PanelViewProps {
   panel: BoardPanel;
@@ -35,15 +34,10 @@ export interface PanelViewProps {
   onStep: (dir: 1 | -1) => void;
   onNextChoose: () => void;
   onTrim: (m: PM, a: number, b: number) => void;
-  onSpeed: (m: PM, speed: number) => void;
-  onIntent: (text: string) => void;
-  /** Inline edit of a moment's description. */
-  onDescribe: (m: PM, text: string) => void;
   onDelete: () => void;
   onStar: (m: PM) => void;
   onReject: (m: PM, reason: string) => void;
   onFinder: (m: PM) => void;
-  onHide: (m: PM) => void;
 }
 
 const typing = (): boolean => {
@@ -72,8 +66,8 @@ function useViewport(): { w: number; h: number } {
 
 const emptyFrame = 'flex aspect-video items-center justify-center rounded-[10px] border border-dashed border-bd-line2 bg-black text-bd-dim';
 
-/** ⋯ menu: show in Finder, hide clip. */
-function MoreMenu({ m, onFinder, onHide }: { m: PM; onFinder: (m: PM) => void; onHide: (m: PM) => void }) {
+/** ⋯ menu: show in Finder. */
+function MoreMenu({ m, onFinder }: { m: PM; onFinder: (m: PM) => void }) {
   const [open, setOpen] = useState(false);
   const item = 'block w-full cursor-pointer whitespace-nowrap border-0 bg-transparent px-3 py-1.5 text-left text-bd-text hover:bg-bd-s2';
   return (
@@ -84,7 +78,6 @@ function MoreMenu({ m, onFinder, onHide }: { m: PM; onFinder: (m: PM) => void; o
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute bottom-full right-0 z-20 mb-1 overflow-hidden rounded-lg border border-bd-line2 bg-bd-s1 py-1 shadow-lg">
             <button className={item} onClick={() => { setOpen(false); onFinder(m); }}>Show in Finder</button>
-            {!m.clip.hidden && <button className={item} onClick={() => { setOpen(false); onHide(m); }}>Hide clip</button>}
           </div>
         </>
       )}
@@ -115,7 +108,7 @@ function MomentTools({ m, p }: { m: PM; p: PanelViewProps }) {
           </>
         )}
         <div className="flex-1" />
-        <MoreMenu m={m} onFinder={p.onFinder} onHide={p.onHide} />
+        <MoreMenu m={m} onFinder={p.onFinder} />
       </div>
       {reasons && !out && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -131,22 +124,6 @@ function MomentTools({ m, p }: { m: PM; p: PanelViewProps }) {
         </div>
       )}
     </>
-  );
-}
-
-/** Inline edit of the panel's intent: commit on blur / Enter. */
-function IntentInput({ panel, onIntent }: { panel: BoardPanel; onIntent: (text: string) => void }) {
-  const [intent, setIntent] = useState(panel.intent);
-  useEffect(() => setIntent(panel.intent), [panel.id, panel.intent]);
-  return (
-    <input
-      value={intent}
-      onChange={(e) => setIntent(e.target.value)}
-      onBlur={() => intent !== panel.intent && onIntent(intent)}
-      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      placeholder="Intent of this panel"
-      className="mt-2 w-full rounded-lg border border-bd-line bg-bd-s2 px-[9px] py-1.5 font-[inherit] text-bd-text"
-    />
   );
 }
 
@@ -319,19 +296,14 @@ export function PanelView(p: PanelViewProps) {
               {fs ? null : (
                 <>
                   <p className="mb-0 mt-2 line-clamp-2 text-[12.5px] text-[#cfd3db]">
-                    <InlineText value={left.description} placeholder="Add a description" onSave={(t) => p.onDescribe(left, t)} />
+                    {left.description}
                   </p>
-                  <IntentInput panel={panel} onIntent={p.onIntent} />
-                  {!isOut(left) && <SpeedSegment m={left} onSpeed={(v) => p.onSpeed(left, v)} />}
                   <div className="mt-2.5"><MomentTools m={left} p={p} /></div>
                 </>
               )}
             </>
           ) : (
-            <>
-              <div className={emptyFrame}>empty {'—'} drop or pick a moment</div>
-              {!fs && <IntentInput panel={panel} onIntent={p.onIntent} />}
-            </>
+            <div className={emptyFrame}>empty {'—'} drop or pick a moment</div>
           )}
           {!fs && (
             <div className="mt-2.5 flex justify-end">
@@ -384,7 +356,7 @@ export function PanelView(p: PanelViewProps) {
               {fs ? null : (
                 <>
                   <p className="mb-0 mt-2 line-clamp-2 text-[12.5px] text-[#cfd3db]">
-                    <InlineText value={right.description} placeholder="Add a description" onSave={(t) => p.onDescribe(right, t)} />{' '}
+                    {right.description}{' '}
                     <span className={kbd}>{kindLabel(right)}</span>
                   </p>
                   <div className="mt-2.5"><MomentTools m={right} p={p} /></div>

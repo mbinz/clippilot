@@ -52,18 +52,13 @@ export const deleteScene = (sceneId: number) => call<Mutation>('DELETE', `/scene
 
 export const addPanel = (sceneId: number, input: { intent?: string; moment_id?: number; position?: number }) =>
   call<Mutation<{ id: number }>>('POST', `/scenes/${sceneId}/panels`, input);
-export const patchPanel = (panelId: number, patch: { intent?: string }) =>
-  call<Mutation>('PATCH', `/panels/${panelId}`, patch);
 export interface MomentPatch {
   start_sec?: number;
   end_sec?: number;
-  speed?: number;
   /** User tier: 'hero' = star; null = back to the AI tier. */
   tier?: Tier | null;
-  /** What the moment shows (trimmed server-side, at most 300 characters). */
-  description?: string;
 }
-/** The moment is the edit: in/out and speed are set on the moment (every panel using it follows). */
+/** The moment is the edit: in/out are set on the moment (every panel using it follows). */
 export const patchMoment = (momentId: number, cutId: number, patch: MomentPatch) =>
   call<Mutation>('PATCH', `/moments/${momentId}`, { cut_id: cutId, ...patch });
 export const movePanel = (panelId: number, sceneId: number, position: number) =>
@@ -78,9 +73,6 @@ export const rejectMoment = (momentId: number, cutId: number, reason: string) =>
   call<Mutation>('POST', `/moments/${momentId}/reject`, { cut_id: cutId, reason });
 export const unrejectMoment = (momentId: number, cutId: number) =>
   call<Mutation>('POST', `/moments/${momentId}/unreject`, { cut_id: cutId });
-export const hideClip = (clipId: number, cutId: number) => call<Mutation>('POST', `/clips/${clipId}/hide`, { cut_id: cutId });
-export const unhideClip = (clipId: number, cutId: number) => call<Mutation>('POST', `/clips/${clipId}/unhide`, { cut_id: cutId });
-
 export const saveBrief = (cutId: number, brief: Brief, state: 'proposed' | 'confirmed') =>
   call<Mutation>('PUT', `/cuts/${cutId}/brief`, { brief, state });
 

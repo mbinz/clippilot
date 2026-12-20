@@ -229,8 +229,6 @@ export function BoardView({ projectId }: Props) {
     void actions.patchMoment(m.id, { tier: t }, t === 'hero' ? '★' : 'Remove ★');
   };
   const trim = (m: PM, a: number, b: number) => void actions.patchMoment(m.id, { start_sec: a, end_sec: b }, 'Trim moment');
-  const describe = (m: PM, text: string) => void actions.patchMoment(m.id, { description: text }, 'Edit description');
-  const speed = (m: PM, v: number) => void actions.patchMoment(m.id, { speed: v }, `Speed ${Math.round(v * 100)} %`);
 
   const openPreview = (list: BoardScene[]) => {
     setPreview(list.flatMap((s) => s.panels.map((panel) => ({ scene: s, panel, src: panelMedia(panel, momentsById).src }))));
@@ -340,9 +338,6 @@ export function BoardView({ projectId }: Props) {
                 onStep={stepPanel}
                 onNextChoose={nextChoose}
                 onTrim={trim}
-                onSpeed={speed}
-                onDescribe={describe}
-                onIntent={(t) => void actions.patchPanel(selPanel.panel.id, { intent: t }, 'Edit intent')}
                 onDelete={async () => {
                   const r = await actions.deletePanel(selPanel.panel.id, panelNo(selPanel));
                   if (r) closeDrawer();
@@ -350,7 +345,6 @@ export function BoardView({ projectId }: Props) {
                 onStar={starMoment}
                 onReject={(m, reason) => void actions.rejectMoment(m.id, reason)}
                 onFinder={(m) => revealClip(m.clip_id).catch((err) => toast(err instanceof Error ? err.message : String(err)))}
-                onHide={(m) => void actions.hideClip(m.clip_id, m.clip.file_name)}
               />
             ) : undefined}
           />
