@@ -77,6 +77,13 @@ panels, BE1) is for orientation and jumping to a panel.
 
 ## BT1 — Removal slice (first, before anything new)
 
+**Result (2026-12-20):** done — 21 files, ~1 540 lines removed, 1383 tests (web typecheck clean with
+`--noUnusedLocals`). Checked on a scratch copy of Arrifana in the Chrome pane: no pool; panel view without
+intent / speed / seen / description edit / transcript / hide; ⋯ = Show in Finder only; 👎 → empty panel → Use this
+fills it from the event (one undo step each); `F` both sides; preview plays. Notes: `GHOST_MIME` + its grid test
+removed too; un-👎 is toast Undo / ⌘Z only (a rejected moment never stays on screen in the panel view, so no button);
+`MomentTile` lost its pool-only hover tools. Safari by hand (panel drag) still open.
+
 Pure removal: the board loses everything under "Out of the board"; nothing new is built. Server routes and CLI verbs
 stay (the agent uses them, e.g. `moment add`, `moment describe`, `cut hide-clip`, `moments/:id/seen`); only the board
 stops calling them. Every remaining edit keeps going through the existing logged routes (one undo step each).

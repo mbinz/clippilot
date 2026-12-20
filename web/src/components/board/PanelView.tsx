@@ -37,7 +37,6 @@ export interface PanelViewProps {
   onDelete: () => void;
   onStar: (m: PM) => void;
   onReject: (m: PM, reason: string) => void;
-  onUnreject: (m: PM) => void;
   onFinder: (m: PM) => void;
 }
 
@@ -95,10 +94,7 @@ function MomentTools({ m, p }: { m: PM; p: PanelViewProps }) {
     <>
       <div className="flex flex-wrap items-center gap-1.5">
         {out ? (
-          <>
-            <span className="text-bd-muted">{m.status === 'rejected' ? '\u{1F44E} rejected' : 'Clip hidden'}</span>
-            {m.status === 'rejected' && <button className={btn} onClick={() => p.onUnreject(m)}>Undo {'\u{1F44E}'}</button>}
-          </>
+          <span className="text-bd-muted">{m.status === 'rejected' ? '\u{1F44E} rejected' : 'Clip hidden'}</span>
         ) : (
           <>
             <button

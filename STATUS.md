@@ -21,8 +21,9 @@ story critic, review loop. Board editing BE1–BE5 built (1451 tests). Post-prod
 Order agreed 2026-12-20. Each line: theme — what — spec.
 
 ### Now
-- [ ] **Board trim** BT1 removal slice (pool, seen, ghost, create moment, descriptions, speed, intent, per-side full
-  screen, hide clip) — **specced, ready for the implementer**; then a **new mockup** (the 2026-11-27 one is
+- [x] **Board trim** BT1 removal slice — done 2026-12-20 (pool, seen, ghost, create moment, descriptions, speed,
+  intent, per-side full screen, hide clip gone; 1383 tests)
+- [ ] **Board trim** next: a **new mockup** (the 2026-11-27 one is
   superseded), then slices — [spec](docs/specs/board-views.md#bt1--removal-slice-first-before-anything-new)
 - [ ] **Agent fixes** — story order ≠ recording order (draft rules); usability triage `usable | fixable | unusable` in
   `analyze`; ★ as a rule within a similar group; re-draft untouched panels on request — grill/spec per item
@@ -66,6 +67,7 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 
 ### Cleanup (any gap)
 - [ ] Dead S1 motion code
+- [ ] `npm run typecheck` doesn't cover `web/` (BT1 checked it by hand with `tsc -p web/tsconfig.json --noUnusedLocals`)
 - [ ] clippilot skill docs: add `moment add` / `moment describe` (skills live in `~/.claude/skills/`, see L0)
 - [ ] Retire the old clip similarity (SM4) — [spec](docs/specs/similar-moments.md)
 - [ ] Light-jitter ("locked") calibration — deferred by the user; Arrifana counts as all handheld until then
