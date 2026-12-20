@@ -155,16 +155,6 @@ export function useBoard(projectId: number | undefined) {
     }
   }, [cutId, projectId, reload, say, own]);
 
-  /** Seen is board state, not an edit: optimistic local update, no refetch, not undoable. */
-  const momentsRef = useRef(moments);
-  momentsRef.current = moments;
-  const setSeen = useCallback((id: number, seen: boolean) => {
-    const cur = momentsRef.current.find((m) => m.id === id);
-    if (!cur || cur.seen === seen) return;
-    setMoments((ms) => ms.map((m) => (m.id === id ? { ...m, seen } : m)));
-    api.markSeen(id, seen).catch(() => {});
-  }, []);
-
   const undo = useCallback(async () => {
     if (cutId === null || projectId === undefined) return;
     try {
@@ -198,7 +188,7 @@ export function useBoard(projectId: number | undefined) {
   return {
     cutId, cuts, selectCut, tree, moments, history, loading, error, toast, say,
     dismissToast: () => setToast(null),
-    undo, redo, act, setSeen,
+    undo, redo, act,
     actions: {
       addScene: (name: string, position?: number, eventId?: number | null) =>
         act(`Add scene "${name}"`, () => api.addScene(cutId!, name, position, eventId)),

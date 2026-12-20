@@ -1,13 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
 import type { PM } from '../../board/types';
-import { fades, isHero, isOut } from '../../board/pool';
+import { isHero, isOut } from '../../board/pool';
 import { shakeHint, storyMark } from '../../board/drawer';
 import type { UsageEntry } from '../../board/pool';
 import { VideoThumb, stopHoverPlayback } from './VideoThumb';
-import { REASONS } from './ui';
-
-/** Hovered this long = seen. */
-const SEEN_HOVER_MS = 2000;
 
 interface Props {
   m: PM;
@@ -15,48 +10,26 @@ interface Props {
   currentSceneIndex: number;
   selected: boolean;
   onSelect: () => void;
-  onSeen: (id: number) => void;
-  /** Pool: hover buttons ★ / ✕ / seen (and restore for rejected / hidden). Without them the tile has none. */
-  tools?: {
-    onStar: (m: PM) => void;
-    onReject: (m: PM, reason: string) => void;
-    onToggleSeen: (m: PM) => void;
-    onRestore: (m: PM) => void;
-  };
 }
 
-/** One moment tile (pool and candidate row): ★, ⚠, ≈ (shaky / shake), bold in-story frame + panel badge, greyed out until seen. */
-export function MomentTile({ m, used, currentSceneIndex, selected, onSelect, onSeen, tools }: Props) {
-  const [reasons, setReasons] = useState(false);
+/** One moment tile (candidate row): ★, ⚠, ≈ (shaky / shake), bold in-story frame + panel badge. */
+export function MomentTile({ m, used, currentSceneIndex, selected, onSelect }: Props) {
   const out = isOut(m);
   const shake = shakeHint(m);
   const mark = storyMark(used, currentSceneIndex);
-  const faded = fades(m, { inStory: !!mark, seen: !!m.seen, hovered: false, selected });
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
     <div
       draggable={!out}
       title={m.description}
       onDragStart={(e) => {
-        clearTimeout(timer.current);
         stopHoverPlayback();
         e.dataTransfer.setData('text/plain', String(m.id));
-      }}
-      onMouseEnter={() => {
-        if (m.seen) return;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => onSeen(m.id), SEEN_HOVER_MS);
-      }}
-      onMouseLeave={() => {
-        clearTimeout(timer.current);
-        setReasons(false);
       }}
       onClick={onSelect}
       className={`group/tile relative aspect-video cursor-pointer overflow-hidden rounded-[7px] bg-black ${
         selected ? 'shadow-[0_0_0_3px_var(--color-bd-focus)]' : 'hover:shadow-[0_0_0_2px_var(--color-bd-line2)]'
-      } ${out ? 'opacity-35' : faded ? 'opacity-[.38] hover:opacity-100' : ''}`}
+      } ${out ? 'opacity-35' : ''}`}
     >
       <VideoThumb
         poster={m.thumbnail}
@@ -65,7 +38,7 @@ export function MomentTile({ m, used, currentSceneIndex, selected, onSelect, onS
         b={m.end_sec}
         rate={2}
         fps={m.clip.fps}
-        className={out ? 'grayscale' : faded ? '[filter:saturate(0)_brightness(.7)] group-hover/tile:[filter:none]' : ''}
+        className={out ? 'grayscale' : ''}
       />
       {mark && (
         <div
@@ -91,47 +64,6 @@ export function MomentTile({ m, used, currentSceneIndex, selected, onSelect, onS
           {mark.badge}
         </span>
       )}
-      {tools && (
-        <div
-          className="absolute right-1 top-1 z-[6] flex gap-0.5 opacity-0 transition-opacity group-hover/tile:opacity-100"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {out ? (
-            <TileBtn title="Restore" onClick={() => tools.onRestore(m)}>{'↺'}</TileBtn>
-          ) : (
-            <>
-              <TileBtn title={isHero(m) ? 'Remove ★' : 'Star'} onClick={() => tools.onStar(m)}>{isHero(m) ? '★' : '☆'}</TileBtn>
-              <TileBtn title="Not usable" onClick={() => setReasons((r) => !r)}>{'✕'}</TileBtn>
-            </>
-          )}
-          <TileBtn title={m.seen ? 'Mark unseen' : 'Mark seen'} onClick={() => tools.onToggleSeen(m)}>{m.seen ? '◉' : '○'}</TileBtn>
-        </div>
-      )}
-      {tools && reasons && !out && (
-        <div className="absolute inset-0 z-[7] flex flex-wrap content-center justify-center gap-1 bg-black/80 p-1.5" onClick={(e) => e.stopPropagation()}>
-          {REASONS.map((r) => (
-            <button
-              key={r}
-              onClick={() => { setReasons(false); tools.onReject(m, r); }}
-              className="cursor-pointer rounded-full border border-bd-line bg-transparent px-2 py-px text-[10.5px] text-bd-bad"
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
-  );
-}
-
-function TileBtn({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      title={title}
-      onClick={onClick}
-      className="h-5 min-w-5 cursor-pointer rounded-[5px] border-0 bg-black/70 px-1 text-[11px] leading-none text-bd-text hover:bg-black"
-    >
-      {children}
-    </button>
   );
 }

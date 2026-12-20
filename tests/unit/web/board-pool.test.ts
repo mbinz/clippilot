@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  effectiveTier, isHero, recTime, alternatives, usage, fades, loopStep, seekState, loopSeekTarget,
+  effectiveTier, isHero, recTime, alternatives, usage, loopStep, seekState, loopSeekTarget,
   type PoolMoment, type PoolTree,
 } from '../../../web/src/board/pool.js';
 
@@ -68,17 +68,6 @@ describe('usage', () => {
       2: { panelId: 111, sceneIndex: 1, panelNo: 2, source: 'user' },
     });
   });
-});
-
-describe('fades', () => {
-  const base = { inStory: false, seen: false, hovered: false, selected: false };
-  it.each([
-    [{}, true],
-    [{ seen: true }, false],
-    [{ inStory: true }, false],
-    [{ hovered: true }, false],
-    [{ selected: true }, false],
-  ] as const)('%j -> %s', (o, want) => expect(fades(mo(1), { ...base, ...o })).toBe(want));
 });
 
 describe('loop / play-on', () => {

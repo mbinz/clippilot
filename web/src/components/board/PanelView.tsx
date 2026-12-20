@@ -42,7 +42,6 @@ export interface PanelViewProps {
   onDelete: () => void;
   onStar: (m: PM) => void;
   onReject: (m: PM, reason: string) => void;
-  onSeen: (momentId: number, seen: boolean) => void;
   onFinder: (m: PM) => void;
   onHide: (m: PM) => void;
 }
@@ -93,7 +92,7 @@ function MoreMenu({ m, onFinder, onHide }: { m: PM; onFinder: (m: PM) => void; o
   );
 }
 
-/** ★ / ✕ / seen / ⋯ of one moment. */
+/** ★ / ✕ / ⋯ of one moment. */
 function MomentTools({ m, p }: { m: PM; p: PanelViewProps }) {
   const [reasons, setReasons] = useState(false);
   useEffect(() => setReasons(false), [m.id]);
@@ -115,7 +114,6 @@ function MomentTools({ m, p }: { m: PM; p: PanelViewProps }) {
             <button className={btn} onClick={() => setReasons((r) => !r)} title="Not usable">{'\u{1F44E}'}</button>
           </>
         )}
-        <button className={btnGhost} onClick={() => p.onSeen(m.id, !m.seen)}>{m.seen ? 'Mark unseen' : 'Mark seen'}</button>
         <div className="flex-1" />
         <MoreMenu m={m} onFinder={p.onFinder} onHide={p.onHide} />
       </div>
@@ -414,7 +412,7 @@ export function PanelView(p: PanelViewProps) {
             >
               <MomentTile
                 m={m} used={p.usage[m.id]} currentSceneIndex={p.currentSceneIndex}
-                selected={m.id === right?.id} onSelect={() => p.onSelect(m.id)} onSeen={(id) => p.onSeen(id, true)}
+                selected={m.id === right?.id} onSelect={() => p.onSelect(m.id)}
               />
             </div>
           ))}

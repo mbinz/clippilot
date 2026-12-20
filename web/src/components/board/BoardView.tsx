@@ -103,13 +103,6 @@ export function BoardView({ projectId }: Props) {
   const chosenId = selPanel && open?.kind === 'panel' && open.preview !== null && open.preview !== curMoment?.id ? open.preview : null;
   const rightMoment = selPanel ? (chosenId !== null ? pmById.get(chosenId) : undefined) ?? row[0]?.m ?? null : null;
 
-  // Opening a moment, or showing one in the panel view, marks it seen.
-  const viewedKey = [curMoment?.id, rightMoment?.id].filter((x) => x !== undefined).join(',');
-  const setSeen = board.setSeen;
-  useEffect(() => {
-    for (const id of viewedKey.split(',')) if (id) setSeen(Number(id), true);
-  }, [viewedKey, setSeen, moments.length]);
-
   // Tell the server what is selected (debounced; deduped by key) so `clippilot board context` can answer "this panel".
   const selBody: SelectionBody | null = board.cutId !== null && scene
     ? {
@@ -356,10 +349,6 @@ export function BoardView({ projectId }: Props) {
                 }}
                 onStar={starMoment}
                 onReject={(m, reason) => void actions.rejectMoment(m.id, reason)}
-                onSeen={(id, seen) => {
-                  setSeen(id, seen);
-                  if (!seen) toast('Marked unseen');
-                }}
                 onFinder={(m) => revealClip(m.clip_id).catch((err) => toast(err instanceof Error ? err.message : String(err)))}
                 onHide={(m) => void actions.hideClip(m.clip_id, m.clip.file_name)}
               />
