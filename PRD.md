@@ -1,5 +1,9 @@
 # ClipPilot — PRD
 
+> 2026-12-20: **back to basics.** Pitch + three key features written down (Goal). The board is trimmed to **watch, swap,
+> reorder** — the agent's known gaps (story order, quality triage, take choice among similar takes) get fixed in the agent,
+> not patched in the UI. No star pass, no pool. Grill outcome in [docs/specs/board-views.md](docs/specs/board-views.md).
+>
 > 2026-11-25 (later): roadmap reorganised into named **themes** (no more M-numbers / "item 2b"); **similar moments**
 > by look planned. Todo list in STATUS.md, specs in `docs/specs/`, history in `docs/history.md`.
 >
@@ -18,6 +22,18 @@
 > free Resolve — so we build it, inside the storyboard workflow, not as a separate sort step.
 
 ## Goal (north star)
+
+> **ClipPilot turns a trip's raw footage into a rough cut in DaVinci Resolve. It watches everything; you only judge the
+> shots the story uses.**
+
+**Three key features** — anything that serves none of them goes, or moves into chat:
+
+1. **It watches all your footage.** Every clip is broken into tagged moments; shake measured, speech transcribed,
+   unusable takes sorted out (with what post can fix in mind). You never scrub through 500 clips.
+2. **It drafts the story.** From a short brief, Claude builds a storyboard (scenes → shots) from the best moments,
+   ordered as a story, not by recording time.
+3. **You pick the takes, then it's in Resolve.** Watch the draft, swap a shot for a better similar take, fix the order,
+   export. The timeline opens in free Resolve with correct speeds and frame rates.
 
 **Take a trip's raw footage to a first rough cut you'd rather start from than an empty timeline** — through an iterative loop:
 
@@ -49,6 +65,11 @@ finishing.
   approves each one; nothing learns on its own. (2026-11-25)
 - **Categorical tags over absolute scores.** The model is asked for checkable categories (tier, shot, role, issues), not 1–5 numbers. What can be measured (shake, frame rate, duration) is computed in code, not asked of the model.
 - **One path into the timeline.** Everything on a timeline — own clips, generated cards, stock, AI video — is a real file that goes through normal ingest.
+- **The board is where you make the calls the agent can't — nothing more.** (2026-12-20) The agent is good at finding,
+  grouping and outlining; it is weak at choosing among similar takes and at story order. Take choice is the user's job
+  (board); story order is fixed in the draft rules and checked in the board. Fine timing, speed and finishing are
+  Resolve's job. When the agent gets something wrong, fix the agent — don't add board UI around it. Board verbs:
+  **watch, swap, reorder**.
 - **v1: Claude drafts in chat, the UI shows and steers.** Long-term the UI becomes the main workspace and starts AI actions itself (roadmap, below).
 
 ## Workflow (the product)
@@ -63,6 +84,9 @@ finishing.
    - **slow-mo** suggestion (`none | light | strong` + reason) → suggested speed gated by source fps in code
    - **audio worth keeping** yes/no + type `ambient | speech | music | noise`
    - **duplicate group** — the same moment in another clip / take
+   - **usability** (planned) `usable | fixable | unusable` — judged with post in mind: a tilted horizon is fixable if the
+     shot is sharp and steady enough to rotate, slight shake if it can be stabilized. Unusable takes are hidden on the
+     board (one click away).
    Moments are ≥ ~3 s (enforced in code). No clip-level scores. Runs from terminal / chat.
 3. **Events** — group the footage by *what was shot*:
    - Folders present → the **deepest folder is an event**; parent folders are kept only as context for Claude.
@@ -73,26 +97,24 @@ finishing.
    - **filled** — points at a moment (the moment carries in/out and speed — see Data model)
    - **candidates** — 2–5 moments to choose from
    - **gap** — intent only, nothing suitable found yet
-6. **Scene board (web UI)** — the user opens an already-filled board and steers. Sorting happens here, as a side effect.
-   Goal: *"I didn't look at everything, but I have a good feeling these are the right choices."* (v3, 2026-11-23)
-   - **Moment pool** per scene: all ★ first; below, **similar moments side by side** (same event + same kind of shot =
-     role + framing), groups ordered by time, a small gap between groups, no labels; nothing collapsed except
-     rejected / hidden behind a link. **Seen** moments (hovered ≥ 2 s or opened) fade into the background in place
-     (faded, black-and-white); moments in the story never fade. In-story marks are bold: thick solid green ✓ = yours,
-     thick dashed violet = AI's pick, with the panel number.
-   - **Panel drawer — "choose the shot for this slot"** (amber = your edit): the panel's place in the story
-     (neighbours), its intent, the shot playing, **one decision** ("Use this in panel N" instead of the current one),
-     options = the shot in the story first, then similar moments; clicking an option only previews it.
-   - **Moment drawer — "review this clip"** (neutral): the whole clip, all its moments (click to select), ★ on/off,
-     👎 with reason, hide clip, Show in Finder; similar moments collapsed; one link into the story ("In panel N",
-     "Compare in panel N" when a similar shot is used, or "Add to scene").
-   - **Playback:** the moment loops; click the bar outside it and the whole clip plays on; click back inside to loop.
-   - **The moment is the edit:** in/out and speed (100 / 50 / 25 % within the clip's fps) are set on the moment, in
-     either drawer; every panel using it plays it like that. Touching a moment confirms it.
-   - **Placing** a moment = confirmed. **👎** rejects a moment. **Hide clip** hides a whole clip. Untouched moments stay
-     "proposed". AI picks and human picks are visually distinct; both are exportable any time. Undo for every edit.
-   - Edit: scenes add / rename / delete / reorder; panels add / delete / reorder / intent.
-   - **Preview** a scene or the whole cut in the browser (panels played in order, at their moment's speed).
+   Story order is not recording order (an establishing shot taken later in the day can open a scene). Within a group of
+   similar takes, a ★ moment always beats an unstarred one; across the story, ★ is a strong preference. On request
+   (chat), Claude re-drafts only the panels the user hasn't touched.
+6. **Board (web UI)** — the user watches the draft, picks the takes and checks the story, then exports. Three verbs
+   (2026-12-20, [spec](docs/specs/board-views.md)):
+   - **Watch** — play a scene or the whole cut (panels in order, at their moment's speed). The main review mode; the
+     panel grid (scene selector + panels) is for orientation and jumping.
+   - **Swap** — a panel's details: one big video looping its range, coarse trim (drag start / end when the moment is cut
+     off or holds an obviously dull part), ★ / 👎. Find alternatives opens a split: current take left, candidate right,
+     candidates = the take's similar group + the event's ★ moments, unused only, ★ first. `F` = both sides full screen
+     (judge sharpness). An empty slot dropped between panels opens the split with the event's usable moments, grouped
+     by similarity, ★ first.
+   - **Reorder** — move / delete panels, reorder / drop scenes.
+   - **★ = "this moment is good"**, wherever it's shown, whether or not it ends up in a panel; it steers the draft. **👎** =
+     never use. No mark = the agent decides. No star pass — stars come from what you happen to see.
+   - Not on the board: pool, "seen", creating moments, descriptions, intent text, speed, transcripts, critic findings,
+     new / renamed scenes (chat). Show in Finder stays in a ⋯ menu.
+   - Undo for every edit; AI picks and human picks visually distinct; both exportable any time.
 7. **Fill gaps** (theme "Gap fillers + plugins") — reshape the story around what exists, or find a filler for that gap: own library → locally generated (title cards, route map, photo pan/zoom) → stock (plugin) → AI video (plugin).
 8. **Export** — "Export to Resolve" button: one OTIO timeline per cut with scene markers (FCPXML secondary), into free Resolve, every clip online, correct speed.
 
@@ -102,7 +124,7 @@ finishing.
 Project (the trip — "Portugal")
   ├─ Event          ← what was shot; from deepest folder or recording-time grouping; renamable / mergeable / splittable
   │    └─ Clip → Moment (tier, shot, role, issues, slow-mo, audio, duplicate group; status proposed | confirmed | rejected;
-  │                      in/out + speed = the edit (v0.3); ★ override by the user; seen)
+  │                      in/out + speed = the edit (v0.3); ★ / 👎 by the user; usability (planned))
   └─ Cut            ← one edit; has a brief (Claude-proposed, user-adjusted)
        └─ Scene      ← story unit; ordered, named; starts from an event
             └─ Panel  ← one shot slot; ordered; intent + state (filled | candidates | gap); source ai | user
@@ -138,18 +160,20 @@ stays the finishing tool; fine cut, timing, mix and grade taste stay manual.
 
 **Done:** Export to free Resolve (OTIO primary) · Understand the footage · Events · Storyboard model + CLI · Scene board
 (v0.2 ✅ 2026-11-23) · Board v3 + assistant link (v0.3 ✅ 2026-11-23) · Analysis polish · Post-production tools v0.1 ·
-Draft quality (transcript, jitter + shakes, draft rules, cut + story critic, review loop).
+Draft quality (transcript, jitter + shakes, draft rules, cut + story critic, review loop) · Similar moments
+(look fingerprints + groups) · Board fixes (cut picker, `ingest` runs `analyze`) · Board editing BE1–BE5 (partly
+removed again by the board trim).
 
-**Now**
-1. **Similar moments** — similar = same setup / retake, measured from the frames (local look fingerprint), nearest
-   first; replaces the role/shot label match.
+**Now** (2026-12-20)
+1. **Board trim** — cut the board to watch / swap / reorder (removal slice first), new mockup, then build.
+2. **Agent fixes** — story order ≠ recording order (draft rules), usability triage in `analyze`, ★ as a rule within a
+   similar group, re-draft of untouched panels on request.
+3. **Odeceixe end to end** — prove the loop on a second project before more board work.
 
 **Next**
-2. **Board fixes** — cut picker, `ingest` runs `analyze`, critic findings on the board.
-3. **Learning from edits** — all agent instructions in `instructions/`; the edit history records AI vs user; the user's
+4. **Learning from edits** — all agent instructions in `instructions/`; the edit history records AI vs user; the user's
    final cut vs the AI's cut drives approved instruction changes and project proposals. Part 1 (L0, L1) before full
    Portugal, part 2 (L2, L3) after the Odeceixe run.
-4. **Odeceixe end to end** — first from-scratch project through brief → draft → review loop → learning.
 5. **Full Portugal** — the acceptance project (508 videos).
 
 **Later**
@@ -170,6 +194,8 @@ Draft quality (transcript, jitter + shakes, draft rules, cut + story critic, rev
 - Effects, transitions, audio mixing
 - Touching originals (delete / move / rename)
 - Bins / keywords / selects export
+- On the board (2026-12-20): a moment pool or star pass, "seen", creating moments, editing descriptions / intents,
+  speed, transcripts, critic findings, building scenes — see Workflow step 6
 - Automatically learned taste profiles (learning only through user-approved instruction changes, "Learning from edits")
 - AI model provider abstraction; packaging, CI, MCP surface; Resolve scripting
 

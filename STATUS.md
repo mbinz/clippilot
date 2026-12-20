@@ -6,22 +6,28 @@ milestones in [docs/history.md](docs/history.md). Roadmap themes (the "why") in 
 **Naming:** work is grouped by **theme** (plain name). Slices inside a theme get a short code (SM1, L1, …); the code's
 letters belong to that theme. Old codes (M3, "roadmap item 2b", T1, W1, …) only appear in history and done specs.
 
-## State (2026-11-25)
+## State (2026-12-20)
 
 v0.3 in use on the Arrifana cut (Safari). Draft quality is built: transcript, jitter + shakes, draft rules, cut critic,
-story critic, review loop (1314 tests). Post-production tools (`resolve-prep`) live in `~/dev/clippilot-post`.
-Projects: `~/Video/ClipPilot Arrifana` (main test cut), `~/Video/ClipPilot Odeceixe` (analysed, no brief yet),
-`~/Video/Portugal` (full trip, not ingested yet).
+story critic, review loop. Board editing BE1–BE5 built (1451 tests). Post-production tools (`resolve-prep`) live in
+`~/dev/clippilot-post`. Projects: `~/Video/ClipPilot Arrifana` (main test cut), `~/Video/ClipPilot Odeceixe`
+(analysed, no brief yet), `~/Video/Portugal` (full trip, not ingested yet).
+
+**2026-12-20 back to basics:** pitch + three key features in the [PRD](PRD.md#goal-north-star); the board is trimmed to
+**watch, swap, reorder**; the agent's gaps get fixed in the agent — [spec](docs/specs/board-views.md).
 
 ## Todo
 
-Order agreed 2026-11-25. Each line: theme — what — spec.
+Order agreed 2026-12-20. Each line: theme — what — spec.
 
 ### Now
-- [ ] **Board views lock-in** — UI feedback 2026-11-27: storyboard overview (keep), panel details (one big video,
-  "Find alternatives"), locked alternatives split view; pool sections confusing; alternatives only unused moments.
-  Grilled 2026-11-27 (first, Safari pass folded in); **mockup ready for review** (`mockups/board-views.html`) → then
-  slices — [spec](docs/specs/board-views.md)
+- [ ] **Board trim** — cut the board to watch / swap / reorder: removal slice first (pool, seen, ghost, create moment,
+  descriptions, speed, intent, per-side full screen, hide clip), then a **new mockup** (the 2026-11-27 one is
+  superseded), then slices — [spec](docs/specs/board-views.md)
+- [ ] **Agent fixes** — story order ≠ recording order (draft rules); usability triage `usable | fixable | unusable` in
+  `analyze`; ★ as a rule within a similar group; re-draft untouched panels on request — grill/spec per item
+- [ ] **Odeceixe end to end** — brief → draft → board on `~/Video/ClipPilot Odeceixe`; proves the loop on a second
+  project before more board work
 - [x] **Similar moments** SM1 look fingerprints in `analyze` (SigLIP, 0.24 s/moment) + SM2 drawer ranking — done
   2026-11-25; Arrifana (180) + Odeceixe (19) fingerprinted
 - [x] **Similar moments** SM3 look groups everywhere (pool, `slotFor`, draft rule, critic) — done 2026-11-25;
@@ -33,16 +39,11 @@ Order agreed 2026-11-25. Each line: theme — what — spec.
 - [x] **Board editing** BE1–BE5 — done 2026-11-26: panel grid + drag/insert, two-up panel view, pool ≈ marks + ghost
   placement (no side drawer), create a moment (`moment add`), full-screen compare, moment descriptions (`moment
   describe`); migrations 030/031 — [spec](docs/specs/board-editing.md)
-- [ ] Look at board editing in Safari (drag by hand, sound/loop sync, portrait clips, CHOOSE panel, ghost on an empty
-  panel, "New scene for <event>") — not covered in the Chrome pane checks
-- [ ] **Board fixes, part 3** — critic findings on the board (apply / dismiss), inside the BE2 panel view — grill
-  first, no spec yet
+- [ ] Safari pass of the trimmed board (drag by hand, sound/loop sync, portrait clips) — after the board trim
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded
 - [ ] **Learning from edits, part 1b** — L0 instructions in one folder. Note: skills aren't in the repo (only
   `~/.claude/skills/`), `npm run skill:install` points at missing paths — L0 fixes both. Keep dev tooling (`.claude/agents/implementer.md`, restored 2026-11-26) apart from product skills/agents (clippilot, cut-critic, review-loop) — cc77714 lost the implementer by moving them together — [spec](docs/specs/learning.md)
-- [ ] **Odeceixe end to end** — brief → draft → review loop on `~/Video/ClipPilot Odeceixe`; first real test of
-  similar moments
 - [ ] **Learning from edits, part 2** — L2 `learn context` → L3 learning skill; first run on Odeceixe —
   [spec](docs/specs/learning.md)
 - [ ] **Full Portugal** — ingest + analyze 508 clips (≈ $5–10, cost OK first), events, brief —
@@ -66,8 +67,6 @@ Order agreed 2026-11-25. Each line: theme — what — spec.
 ### Cleanup (any gap)
 - [ ] Dead S1 motion code
 - [ ] clippilot skill docs: add `moment add` / `moment describe` (skills live in `~/.claude/skills/`, see L0)
-- [ ] Dead drawer helpers after BE3 (`storyLink`, `optionList`, `otherOptions`, `decisionFor`, `panelPosition` in `web/src/board/drawer.ts`, `otherInEvent` in `pool.ts`; keep `transcriptView` for BE5)
-- [ ] Pool tiles: shake hint (bare ≈, bottom right) is easy to confuse with the new "≈ N" mark — give shakes another icon
 - [ ] Retire the old clip similarity (SM4) — [spec](docs/specs/similar-moments.md)
 - [ ] Light-jitter ("locked") calibration — deferred by the user; Arrifana counts as all handheld until then
 
@@ -85,6 +84,8 @@ shakes, draft rules, critics, review loop, acceptance loop run) — details in [
 [docs/specs/](docs/specs/).
 
 ## Deferred / future
+- Board fixes, part 3 (critic findings on the board) — dropped 2026-12-20; the review loop runs before the board
+- Other web pages (clips browse, events, similarity): run the "serves one of the three key features?" test
 - Clip tool (own page): one clip, its moments, edit tools + browser for clips the AI skipped — [board editing](docs/specs/board-editing.md#deferred)
 - Look fingerprints aren't redone when `look_model` changes (stale rule is range only)
 - objc warning: duplicate libvips (sharp + transformers.js) — harmless so far, watch for crashes
