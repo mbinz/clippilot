@@ -312,6 +312,36 @@ the end of that scene) — the two drags are told apart by MIME type (`SCENE_MIM
 **Tests first** (`board-grid.test.ts`): `dragKind` recognises the scene MIME; `sceneDropIndex(from, overIndex,
 upperHalf)` gives the target position (moving down vs up, dropping on itself = no move).
 
+## BT5 — Swap view locked to the window (2026-12-21)
+
+**Why:** user, after BT3: "the panels on top fixed, the alternatives on bottom, fixed." The mockup's swap view fills
+the window (`.swap{height:100vh}`, players in a `minmax(0,1fr)` row); BT3 built it as a scrolling page, so at 900 px
+the candidate row sat below the fold. Spec miss in BT3, not an implementation bug.
+
+**Behaviour** (desktop, window ≥ 900 px wide; narrower keeps today's stacked layout):
+- In swap view the area below the board toolbar is split into three bands and **does not scroll vertically**:
+  1. **Top, fixed height:** the shot strip (← Board, scene name, the scene's shots; scrolls sideways if they don't
+     fit) and one header line (Shot / Panel i of n, ‹ › ⤢ ✕, sound left / right). Never scrolls away.
+  2. **Middle, takes all remaining height:** the two-up. Each side = video + its fixed-height controls (clip bar with
+     trim, one line of description — clamped with ellipsis, full text as tooltip — ★ / 👎 / ⋯, Use this). The
+     **video gets whatever height is left** and keeps the clip's aspect (`object-contain`, black bars), both sides the
+     same height. Portrait clips fit by height. Nothing in a side may push the band taller than the window.
+  3. **Bottom, fixed height:** the candidates — header line (count + key hints) and the one horizontal row of groups
+     (BT3), "+ N more" / "+ N hidden" at its end; scrolls sideways only. Expanding More / Hidden adds to the row,
+     never a second row.
+- Resizing the window re-fits live. `F` full screen unchanged. Grid view (no panel open) scrolls as today.
+- Delete panel moves into the ⋯ menu of the left side (it's what pushed the left side taller than the right).
+
+**Tests first** — if the sizing is done in JS, a pure helper in `web/src/board/fullscreen.ts` next to `fitTwoUp`
+(e.g. `swapVideoHeight(bandHeight, controlsHeight)` / reuse `fitTwoUp`) with tests: fits, never negative, minimum
+size. If it is pure CSS (grid `minmax(0,1fr)` + `min-height:0` all the way down), no unit test — say so in the commit
+("UI-only, not unit-tested") and rely on the browser check.
+
+**Done when:** typecheck + test:all green; on a scratch copy of Lissabon in the in-app browser at **1280×800,
+1440×900 and 1920×1080**: opening a panel shows strip, both players, Use this and the candidate row without any
+vertical scroll (`main.scrollHeight === main.clientHeight`); Tab through a scene keeps the layout; a portrait clip (if
+any) fits; expanding "+ N more" keeps one row; F still works; narrow window (< 900 px) unchanged.
+
 ## Deferred / not covered
 
 - The other web pages (clips browse, events, similarity) weren't part of this grill — next candidates for the same
