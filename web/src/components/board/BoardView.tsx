@@ -102,6 +102,10 @@ export function BoardView({ projectId }: Props) {
   /** The panel last opened: the grid scrolls back to it after Esc. */
   const [lastPanelId, setLastPanelId] = useState<number | null>(null);
   useEffect(() => { if (selPanel) setLastPanelId(selPanel.panel.id); }, [selPanel?.panel.id]);
+  // The swap view starts at the top so its shot strip is always visible.
+  const mainRef = useRef<HTMLElement>(null);
+  const swapOpenId = selPanel?.panel.id ?? null;
+  useEffect(() => { if (swapOpenId !== null) mainRef.current?.scrollTo?.({ top: 0 }); }, [swapOpenId]);
   // Right-hand candidate: the one chosen (row click, ←/→, timeline), else the first of the row.
   const chosenId = selPanel && open?.kind === 'panel' && open.preview !== null && open.preview !== curMoment?.id ? open.preview : null;
   const rightMoment = selPanel ? (chosenId !== null ? pmById.get(chosenId) : undefined) ?? firstCandidate : null;
@@ -300,7 +304,7 @@ export function BoardView({ projectId }: Props) {
           }}
         />
 
-        <main className="min-w-0 overflow-auto px-[22px] pb-[60px] pt-4 max-[900px]:px-4 max-[900px]:pt-3">
+        <main ref={mainRef} className="min-w-0 overflow-auto px-[22px] pb-[60px] pt-4 max-[900px]:px-4 max-[900px]:pt-3">
           {selPanel && groups ? (
             <>
               <SwapStrip

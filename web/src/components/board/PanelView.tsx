@@ -144,17 +144,12 @@ export function PanelView(p: PanelViewProps) {
   const [fs, setFs] = useState<Fs>(null);
   const [aspect, setAspect] = useState({ left: 16 / 9, right: 16 / 9 });
   const view = useViewport();
-  const boxRef = useRef<HTMLElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const [moreExp, setMoreExp] = useState(false);
   const [hiddenExp, setHiddenExp] = useState(false);
   const moreOpen = moreExp || p.groups.moreOpen;
   const flat = flatOrder(p.groups, { more: moreOpen, hidden: hiddenExp });
   const byId = new Map(p.moments.map((m) => [m.id, m]));
-
-  useEffect(() => {
-    boxRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-  }, []);
 
   // Keep the selected candidate tile visible inside the row (horizontal only: never scroll the page).
   useEffect(() => {
@@ -221,10 +216,10 @@ export function PanelView(p: PanelViewProps) {
   const clipMoments = (m: PM) => p.moments.filter((x) => x.clip_id === m.clip_id && !isOut(x));
   const footer = (m: PM) => `${Math.round(m.clip.duration_sec)} s · ${m.clip.file_name}`;
 
-  const Group = ({ g }: { g: CGroup }) => (
-    <div>
+  const renderGroup = (g: CGroup, first: boolean) => (
+    <div key={`${g.key}${g.index ?? ''}`} className={`flex-none ${first ? '' : 'ml-1 border-l border-bd-line pl-3'}`}>
       <div className="mb-1 text-[11px] font-semibold text-bd-muted">{groupTitle(g, p.eventName)}</div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex gap-2">
         {g.items.map((c) => {
           const m = byId.get(c.id);
           if (!m) return null;
@@ -243,7 +238,6 @@ export function PanelView(p: PanelViewProps) {
 
   return (
     <section
-      ref={boxRef}
       className={fs
         ? 'fixed inset-0 z-50 flex flex-col overflow-hidden bg-black p-3'
         : 'my-1 w-full rounded-xl border border-bd-line2 bg-bd-s1 p-3.5 max-[900px]:fixed max-[900px]:inset-0 max-[900px]:z-[15] max-[900px]:my-0 max-[900px]:overflow-auto max-[900px]:rounded-none'}
@@ -401,16 +395,16 @@ export function PanelView(p: PanelViewProps) {
           <b className="text-[11px] font-semibold uppercase tracking-[.07em] text-bd-muted">Candidates</b>
           <span className={kbd}>{flat.length} {'·'} {'←'} {'→'} step, Enter use, Tab next shot, Esc board, C subtitles</span>
         </div>
-        <div ref={rowRef} className="flex flex-col gap-3">
-          {p.groups.groups.map((g, i) => <Group key={`${g.key}${g.index ?? ''}${i}`} g={g} />)}
+        <div ref={rowRef} className="flex items-start gap-3 overflow-x-auto pb-1.5">
+          {p.groups.groups.map((g, i) => renderGroup(g, i === 0))}
+          {p.groups.more && moreOpen && renderGroup(p.groups.more, false)}
+          {p.groups.hidden && hiddenExp && renderGroup(p.groups.hidden, false)}
           {p.groups.more && !moreOpen && (
-            <button className={`${btnGhost} self-start`} onClick={() => setMoreExp(true)}>+ {p.groups.more.items.length} more from {p.eventName}</button>
+            <button className={`${btnGhost} flex-none self-center whitespace-nowrap`} onClick={() => setMoreExp(true)}>+ {p.groups.more.items.length} more from {p.eventName}</button>
           )}
-          {p.groups.more && moreOpen && <Group g={p.groups.more} />}
           {p.groups.hidden && !hiddenExp && (
-            <button className={`${btnGhost} self-start`} onClick={() => setHiddenExp(true)}>+ {p.groups.hidden.items.length} hidden</button>
+            <button className={`${btnGhost} flex-none self-center whitespace-nowrap`} onClick={() => setHiddenExp(true)}>+ {p.groups.hidden.items.length} hidden</button>
           )}
-          {p.groups.hidden && hiddenExp && <Group g={p.groups.hidden} />}
           {flat.length === 0 && !p.groups.more && !p.groups.hidden && <span className={kbd}>No other candidates.</span>}
         </div>
       </div>}
