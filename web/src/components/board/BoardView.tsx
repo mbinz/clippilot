@@ -12,6 +12,7 @@ import { SceneNav } from './SceneNav';
 import { PanelStrip } from './PanelStrip';
 import { PanelView } from './PanelView';
 import { BriefModal } from './BriefModal';
+import { toggleSubtitlesEverywhere } from '../../board/subtitles';
 import { PreviewModal, type PreviewItem } from './PreviewModal';
 import { panelMedia } from './media';
 import { exportCut, revealClip, putSelection } from '../../board/api';
@@ -151,6 +152,7 @@ export function BoardView({ projectId }: Props) {
         if (e.shiftKey) void kb.current.redo();
         else void kb.current.undo();
       }
+      if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) toggleSubtitlesEverywhere();
       if (e.key === 'Escape') kb.current.escape();
     };
     document.addEventListener('keydown', onKey);

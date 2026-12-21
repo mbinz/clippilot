@@ -42,7 +42,7 @@ export function ClipPlayer({ moment: m, clipMoments, usage, editable, tone, hint
     <>
       <DrawerPlayer
         src={m.clip.proxy_url} a={trim.range.a} b={trim.range.b} rate={m.speed} duration={m.clip.duration_sec} fps={m.clip.fps}
-        hint={hint} videoRef={videoRef} seekRef={seekRef} onTime={setPlayhead}
+        clipId={m.clip_id} hint={hint} videoRef={videoRef} seekRef={seekRef} onTime={setPlayhead}
         muted={muted} restartToken={restartToken} onStarted={onStarted} box={box} onAspect={onAspect}
       />
       {!bare && <ClipTimeline

@@ -4,6 +4,7 @@ import { panelLength, panelRange, type PanelRange } from '../../board/logic';
 import { stopHoverPlayback } from './VideoThumb';
 import { frameEndReached, frameSec, useFrameWatch } from '../../board/frameWatch';
 import { btn } from './ui';
+import { SubtitleOverlay } from './SubtitleOverlay';
 
 export interface PreviewItem {
   scene: BoardScene;
@@ -34,6 +35,7 @@ export function PreviewModal({ items, onClose }: Props) {
   const [rate, setRate] = useState<1 | 2>(1);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [now, setNow] = useState(0);
   const [title, setTitle] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastScene = useRef<number | null>(null);
@@ -122,6 +124,7 @@ export function PreviewModal({ items, onClose }: Props) {
                 onTimeUpdate={(e) => {
                   if (!cur) return;
                   const t = e.currentTarget.currentTime;
+                  setNow(t);
                   setProgress(Math.min(1, Math.max(0, (t - cur.range.a) / (cur.range.b - cur.range.a))));
                 }}
               />
@@ -130,6 +133,7 @@ export function PreviewModal({ items, onClose }: Props) {
               >
                 {title}
               </div>
+              {cur && <SubtitleOverlay clipId={cur.panel.clip_id ?? cur.panel.candidates[0]?.clip_id} a={cur.range.a} b={cur.range.b} t={now} />}
               {cur && cur.range.speed !== 1 && (
                 <span className="absolute right-3.5 top-3 rounded-md bg-black/65 px-2 py-px text-xs">{'\u{1F422}'} {cur.range.speed * 100} %</span>
               )}
@@ -176,7 +180,7 @@ export function PreviewModal({ items, onClose }: Props) {
                   </button>
                 ))}
               </div>
-              <span className="text-[11px] text-bd-dim">Gaps skipped {'·'} candidates play their default {'·'} Esc closes</span>
+              <span className="text-[11px] text-bd-dim">Gaps skipped {'·'} candidates play their default {'·'} C subtitles {'·'} Esc closes</span>
             </div>
           </>
         )}

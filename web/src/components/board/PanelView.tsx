@@ -373,7 +373,7 @@ export function PanelView(p: PanelViewProps) {
       {!fs && <div className="mt-3.5 border-t border-bd-line pt-3">
         <div className="mb-2 flex items-center gap-2">
           <b className="text-[11px] font-semibold uppercase tracking-[.07em] text-bd-muted">Candidates</b>
-          <span className={kbd}>{p.row.length} {'·'} {'←'} {'→'} step, Enter use, Tab next panel</span>
+          <span className={kbd}>{p.row.length} {'·'} {'←'} {'→'} step, Enter use, Tab next panel, C subtitles</span>
         </div>
         <div ref={rowRef} className="flex gap-2 overflow-x-auto pb-1.5">
           {p.row.map(({ m, c }, i) => (

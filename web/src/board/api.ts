@@ -79,3 +79,12 @@ export const saveBrief = (cutId: number, brief: Brief, state: 'proposed' | 'conf
 export const exportCut = (cutId: number, format: 'otio' = 'otio') =>
   call<{ path: string; format: string; fps: number; clips: number; scenes: number; skipped_gaps: number }>(
     'POST', `/cuts/${cutId}/export`, { format });
+
+export interface TranscriptSentence {
+  start: number;
+  end: number;
+  text: string;
+}
+/** Spoken sentences of a clip (review subtitles); `segments` is absent when there is no transcript. */
+export const fetchTranscript = (clipId: number) =>
+  call<{ transcript?: null; language?: string; segments?: TranscriptSentence[] }>('GET', `/clips/${clipId}/transcript`);

@@ -3,6 +3,7 @@ import { seekState } from '../../board/pool';
 import { frameLoopTarget, frameSec, useFrameWatch } from '../../board/frameWatch';
 import { playLabel } from '../../board/drawer';
 import { btnIcon, kbd } from './ui';
+import { SubtitleOverlay } from './SubtitleOverlay';
 
 interface Props {
   src: string | null;
@@ -30,6 +31,8 @@ interface Props {
   box?: { w: number; h: number };
   /** Displayed width / height of the clip, once known (portrait clips are < 1). */
   onAspect?: (aspect: number) => void;
+  /** Clip id, for the review subtitles (BT-S). */
+  clipId?: number;
 }
 
 /** Drawer player: the range loops; a seek outside it plays the clip on until the next seek back inside. */
@@ -41,7 +44,7 @@ function playOn(v: HTMLVideoElement): void {
   });
 }
 
-export function DrawerPlayer({ src, a, b, rate, duration, fps, hint, videoRef, seekRef, onTime, muted = true, restartToken, onStarted, box, onAspect }: Props) {
+export function DrawerPlayer({ src, a, b, rate, duration, fps, hint, videoRef, seekRef, onTime, muted = true, restartToken, onStarted, box, onAspect, clipId }: Props) {
   const cur = useRef({ a, b, rate });
   cur.current = { a, b, rate };
   const free = useRef(false);
@@ -126,6 +129,7 @@ export function DrawerPlayer({ src, a, b, rate, duration, fps, hint, videoRef, s
             else v.pause();
           }}
         />
+        <SubtitleOverlay clipId={clipId} a={a} b={b} t={label.t} />
         {rate !== 1 && (
           <span className="absolute right-2 top-2 rounded-[5px] bg-black/80 px-[7px] py-px text-[11px]">{'\u{1F422}'} {Math.round(rate * 100)} %</span>
         )}
