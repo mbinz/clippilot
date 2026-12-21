@@ -332,6 +332,13 @@ the candidate row sat below the fold. Spec miss in BT3, not an implementation bu
 - Resizing the window re-fits live. `F` full screen unchanged. Grid view (no panel open) scrolls as today.
 - Delete panel moves into the ⋯ menu of the left side (it's what pushed the left side taller than the right).
 
+**Drag into the strip** (user: "not possible to drag and drop a clip into the panels anymore" — the swap view replaced
+the grid, which was the drop target). The swap view's shot strip accepts moments like the grid's `PanelStrip` did: a
+candidate tile dropped **on a shot** places it there (`dropMoment`, one undo step; the swap view switches to that
+shot, as the grid did); thin **insert slots** between the thumbnails and at the end appear while a moment is dragged,
+drop = new shot at that position (`insertMoment`, the new shot opens). Reordering shots by dragging stays a grid
+feature. No new pure logic, so no new test.
+
 **Tests first** — if the sizing is done in JS, a pure helper in `web/src/board/fullscreen.ts` next to `fitTwoUp`
 (e.g. `swapVideoHeight(bandHeight, controlsHeight)` / reuse `fitTwoUp`) with tests: fits, never negative, minimum
 size. If it is pure CSS (grid `minmax(0,1fr)` + `min-height:0` all the way down), no unit test — say so in the commit

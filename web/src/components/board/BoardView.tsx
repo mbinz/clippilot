@@ -320,6 +320,8 @@ export function BoardView({ projectId }: Props) {
                 momentsById={momentsById}
                 onBack={closeDrawer}
                 onSelect={(id) => openPanel(id, undefined, true)}
+                onDropMoment={(mid, pid) => void dropMoment(mid, pid)}
+                onInsertMoment={(mid, pos) => void insertMoment(mid, pos)}
               />
               <PanelView
                 key={selPanel.panel.id}
