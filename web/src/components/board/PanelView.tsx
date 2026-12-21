@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardPanel, BoardScene, PM } from '../../board/types';
-import type { Candidate } from '../../board/panelview';
+import { flatOrder, groupTitle, type CandidateGroups, type CGroup } from '../../board/panelview';
 import { dragKind } from '../../board/grid';
 import { starLabel } from '../../board/drawer';
 import { fitTwoUp } from '../../board/fullscreen';
@@ -17,8 +17,9 @@ export interface PanelViewProps {
   left: PM | null;
   /** Right: the candidate to compare; null when there is none. */
   right: PM | null;
-  /** Candidate row (pure `candidateRow`), resolved to moments. */
-  row: { m: PM; c: Candidate }[];
+  /** Grouped candidates (pure `candidateGroups`). */
+  groups: CandidateGroups;
+  eventName: string;
   moments: PM[];
   usage: Record<number, UsageEntry>;
   currentSceneIndex: number;
@@ -145,6 +146,11 @@ export function PanelView(p: PanelViewProps) {
   const view = useViewport();
   const boxRef = useRef<HTMLElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  const [moreExp, setMoreExp] = useState(false);
+  const [hiddenExp, setHiddenExp] = useState(false);
+  const moreOpen = moreExp || p.groups.moreOpen;
+  const flat = flatOrder(p.groups, { more: moreOpen, hidden: hiddenExp });
+  const byId = new Map(p.moments.map((m) => [m.id, m]));
 
   useEffect(() => {
     boxRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
@@ -161,18 +167,18 @@ export function PanelView(p: PanelViewProps) {
     else if (t.right > b.right) box.scrollLeft += t.right - b.right + 8;
   }, [right?.id]);
 
-  const rightIndex = right ? p.row.findIndex((x) => x.m.id === right.id) : -1;
-  const latest = useRef({ p, rightIndex });
-  latest.current = { p, rightIndex };
+  const rightIndex = right ? flat.indexOf(right.id) : -1;
+  const latest = useRef({ p, rightIndex, flat });
+  latest.current = { p, rightIndex, flat };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const { p: q, rightIndex: ri } = latest.current;
+      const { p: q, rightIndex: ri, flat: ids } = latest.current;
       if (!q.keysOn || e.metaKey || e.ctrlKey || e.altKey || typing()) return;
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        const next = e.key === 'ArrowRight' ? q.row[ri + 1] : ri > 0 ? q.row[ri - 1] : undefined;
-        if (next) { e.preventDefault(); q.onSelect(next.m.id); }
+        const next = e.key === 'ArrowRight' ? ids[ri + 1] : ri > 0 ? ids[ri - 1] : undefined;
+        if (next !== undefined) { e.preventDefault(); q.onSelect(next); }
       } else if (e.key === 'Enter') {
         if (tag === 'BUTTON' || tag === 'A') return; // the focused button handles its own Enter
         if (q.right) { e.preventDefault(); q.onUse(q.right); }
@@ -214,6 +220,26 @@ export function PanelView(p: PanelViewProps) {
   const tone = panel.state === 'gap' ? 'border-dashed border-bd-line2' : panel.source === 'user' && !undecided ? 'border-solid border-bd-mine' : 'border-dashed border-bd-ai';
   const clipMoments = (m: PM) => p.moments.filter((x) => x.clip_id === m.clip_id && !isOut(x));
   const footer = (m: PM) => `${Math.round(m.clip.duration_sec)} s · ${m.clip.file_name}`;
+
+  const Group = ({ g }: { g: CGroup }) => (
+    <div>
+      <div className="mb-1 text-[11px] font-semibold text-bd-muted">{groupTitle(g, p.eventName)}</div>
+      <div className="flex flex-wrap gap-2">
+        {g.items.map((c) => {
+          const m = byId.get(c.id);
+          if (!m) return null;
+          return (
+            <div key={m.id} data-sel={m.id === right?.id ? '1' : undefined} className="w-[132px] flex-none">
+              <MomentTile
+                m={m} used={p.usage[m.id]} currentSceneIndex={p.currentSceneIndex}
+                selected={m.id === right?.id} onSelect={() => p.onSelect(m.id)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <section
@@ -319,7 +345,7 @@ export function PanelView(p: PanelViewProps) {
         >
           <div className={`mb-1.5 flex items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
             <span className={kbd}>
-              {right ? `Candidate${rightIndex >= 0 ? ` ${rightIndex + 1} of ${p.row.length}` : ''}` : 'No candidate'}
+              {right ? `Candidate${rightIndex >= 0 ? ` ${rightIndex + 1} of ${flat.length}` : ''}` : 'No candidate'}
               {right && p.usage[right.id] ? ` · in panel ${p.usage[right.id].panelNo}` : ''}
             </span>
             <div className="flex-1" />
@@ -369,26 +395,23 @@ export function PanelView(p: PanelViewProps) {
         </div>
       </div>
 
-      {/* candidate row (hidden in full screen) */}
+      {/* grouped candidates (hidden in full screen) */}
       {!fs && <div className="mt-3.5 border-t border-bd-line pt-3">
         <div className="mb-2 flex items-center gap-2">
           <b className="text-[11px] font-semibold uppercase tracking-[.07em] text-bd-muted">Candidates</b>
-          <span className={kbd}>{p.row.length} {'·'} {'←'} {'→'} step, Enter use, Tab next panel, C subtitles</span>
+          <span className={kbd}>{flat.length} {'·'} {'←'} {'→'} step, Enter use, Tab next shot, Esc board, C subtitles</span>
         </div>
-        <div ref={rowRef} className="flex gap-2 overflow-x-auto pb-1.5">
-          {p.row.map(({ m, c }, i) => (
-            <div
-              key={m.id}
-              data-sel={m.id === right?.id ? '1' : undefined}
-              className={`w-[132px] flex-none ${i > 0 && p.row[i - 1].c.group !== c.group ? 'ml-2 border-l border-bd-line pl-2' : ''}`}
-            >
-              <MomentTile
-                m={m} used={p.usage[m.id]} currentSceneIndex={p.currentSceneIndex}
-                selected={m.id === right?.id} onSelect={() => p.onSelect(m.id)}
-              />
-            </div>
-          ))}
-          {p.row.length === 0 && <span className={kbd}>No other candidates.</span>}
+        <div ref={rowRef} className="flex flex-col gap-3">
+          {p.groups.groups.map((g, i) => <Group key={`${g.key}${g.index ?? ''}${i}`} g={g} />)}
+          {p.groups.more && !moreOpen && (
+            <button className={`${btnGhost} self-start`} onClick={() => setMoreExp(true)}>+ {p.groups.more.items.length} more from {p.eventName}</button>
+          )}
+          {p.groups.more && moreOpen && <Group g={p.groups.more} />}
+          {p.groups.hidden && !hiddenExp && (
+            <button className={`${btnGhost} self-start`} onClick={() => setHiddenExp(true)}>+ {p.groups.hidden.items.length} hidden</button>
+          )}
+          {p.groups.hidden && hiddenExp && <Group g={p.groups.hidden} />}
+          {flat.length === 0 && !p.groups.more && !p.groups.hidden && <span className={kbd}>No other candidates.</span>}
         </div>
       </div>}
     </section>

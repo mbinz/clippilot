@@ -5,7 +5,7 @@ import { cutLength, fmtClock, sceneLength, toChoose } from '../../board/logic';
 import { moveTarget } from '../../board/grid';
 import { starTarget } from '../../board/drawer';
 import { usage as usageOfTree } from '../../board/pool';
-import { afterUse, candidateRow, nextPanel } from '../../board/panelview';
+import { afterUse, candidateGroups, flatOrder, nextPanel } from '../../board/panelview';
 import type { BoardMoment, BoardPanel, BoardScene, PM } from '../../board/types';
 import { BoardToolbar } from './BoardToolbar';
 import { SceneNav } from './SceneNav';
@@ -14,6 +14,7 @@ import { PanelView } from './PanelView';
 import { BriefModal } from './BriefModal';
 import { toggleSubtitlesEverywhere } from '../../board/subtitles';
 import { WatchOverlay } from './WatchOverlay';
+import { SwapStrip } from './SwapStrip';
 import { exportCut, revealClip, putSelection } from '../../board/api';
 import { selectionKey, type SelectionBody } from '../../board/refresh';
 import { Toast } from './Toast';
@@ -96,13 +97,14 @@ export function BoardView({ projectId }: Props) {
   const panelCurrentId = (p: BoardPanel): number | null =>
     p.state === 'filled' ? p.moment_id : p.state === 'candidates' ? p.candidates[0]?.id ?? null : null;
   const curMoment = selPanel ? pmById.get(panelCurrentId(selPanel.panel) ?? -1) ?? null : null;
-  const row = useMemo(
-    () => (selPanel ? candidateRow(selPanel.panel, { scenes }, pms).flatMap((c) => { const m = pmById.get(c.id); return m ? [{ m, c }] : []; }) : []),
-    [selPanel, scenes, pms, pmById],
-  );
+  const groups = useMemo(() => (selPanel ? candidateGroups(selPanel.panel, { scenes }, pms) : null), [selPanel, scenes, pms]);
+  const firstCandidate = groups ? pmById.get(flatOrder(groups, {})[0] ?? -1) ?? null : null;
+  /** The panel last opened: the grid scrolls back to it after Esc. */
+  const [lastPanelId, setLastPanelId] = useState<number | null>(null);
+  useEffect(() => { if (selPanel) setLastPanelId(selPanel.panel.id); }, [selPanel?.panel.id]);
   // Right-hand candidate: the one chosen (row click, ←/→, timeline), else the first of the row.
   const chosenId = selPanel && open?.kind === 'panel' && open.preview !== null && open.preview !== curMoment?.id ? open.preview : null;
-  const rightMoment = selPanel ? (chosenId !== null ? pmById.get(chosenId) : undefined) ?? row[0]?.m ?? null : null;
+  const rightMoment = selPanel ? (chosenId !== null ? pmById.get(chosenId) : undefined) ?? firstCandidate : null;
 
   // Tell the server what is selected (debounced; deduped by key) so `clippilot board context` can answer "this panel".
   const selBody: SelectionBody | null = board.cutId !== null && scene
@@ -210,16 +212,17 @@ export function BoardView({ projectId }: Props) {
     const no = f.scene.panels.indexOf(f.panel) + 1;
     const isCandidate = f.panel.state === 'candidates' && f.panel.candidates.some((c) => c.id === m.id);
     const prev = panelCurrentId(f.panel);
+    // A 👎 take is un-rejected first (a second undo step; one server call would need a batch endpoint).
+    if (m.status === 'rejected' && !(await actions.unrejectMoment(m.id))) return;
     const r = isCandidate ? await actions.pickCandidate(f.panel.id, m.id) : await actions.placeMoment(f.panel.id, m.id, `Use moment in panel ${no}`);
     // The panel is yours now; what was in it becomes the right-hand candidate (using it again swaps back).
     if (r) setOpen({ kind: 'panel', slot: f.panel.id, preview: afterUse(prev === m.id ? null : prev, []) });
   };
-  /** Tab / Shift+Tab: the next / previous panel in cut order, across scenes. */
+  /** Tab / Shift+Tab: the next / previous shot of the scene (empty ones included). */
   const stepPanel = (dir: 1 | -1) => {
-    const id = selPanel ? nextPanel({ scenes }, selPanel.panel.id, dir) : null;
+    const id = selPanel ? nextPanel({ scenes: [selPanel.scene] }, selPanel.panel.id, dir) : null;
     const f = findPanel(id);
     if (!f) return;
-    setSceneId(f.scene.id);
     setOpen({ kind: 'panel', slot: f.panel.id, preview: null });
   };
   const nextChoose = () => {
@@ -297,32 +300,23 @@ export function BoardView({ projectId }: Props) {
         />
 
         <main className="min-w-0 overflow-auto px-[22px] pb-[60px] pt-4 max-[900px]:px-4 max-[900px]:pt-3">
-          <div className="mb-3 flex items-baseline gap-3">
-            <SceneTitle name={scene.name} onRename={(n) => void actions.renameScene(scene.id, n)} />
-            <span className="text-bd-muted">
-              {scene.event?.name ?? ''} {'·'} {scene.panels.length} panels {'·'} {fmtClock(sceneLength(scene))}
-            </span>
-            <div className="flex-1" />
-            <button className={btnGhost} onClick={() => setWatch({ sceneId: scene.id })}>{'▶'} Watch scene</button>
-          </div>
-
-          <PanelStrip
-            panels={scene.panels}
-            selectedId={selPanel?.panel.id ?? null}
-            momentsById={momentsById}
-            onSelect={(id) => openPanel(id)}
-            onAdd={addPanel}
-            onDropMoment={dropMoment}
-            onInsertMoment={insertMoment}
-            onMovePanel={(id, pos) => void actions.movePanel(id, scene.id, pos)}
-            view={selPanel && selPanel.scene.id === scene.id ? (
+          {selPanel && groups ? (
+            <>
+              <SwapStrip
+                scene={selPanel.scene}
+                selectedId={selPanel.panel.id}
+                momentsById={momentsById}
+                onBack={closeDrawer}
+                onSelect={(id) => openPanel(id, undefined, true)}
+              />
               <PanelView
                 key={selPanel.panel.id}
                 panel={selPanel.panel}
                 scene={selPanel.scene}
                 left={curMoment}
                 right={rightMoment}
-                row={row}
+                groups={groups}
+                eventName={selPanel.scene.event?.name ?? 'this event'}
                 moments={pms}
                 usage={usage}
                 currentSceneIndex={sceneIdx}
@@ -345,8 +339,30 @@ export function BoardView({ projectId }: Props) {
                 onReject={(m, reason) => void actions.rejectMoment(m.id, reason)}
                 onFinder={(m) => revealClip(m.clip_id).catch((err) => toast(err instanceof Error ? err.message : String(err)))}
               />
-            ) : undefined}
-          />
+            </>
+          ) : (
+            <>
+              <div className="mb-3 flex items-baseline gap-3">
+                <SceneTitle name={scene.name} onRename={(n) => void actions.renameScene(scene.id, n)} />
+                <span className="text-bd-muted">
+                  {scene.event?.name ?? ''} {'·'} {scene.panels.length} panels {'·'} {fmtClock(sceneLength(scene))}
+                </span>
+                <div className="flex-1" />
+                <button className={btnGhost} onClick={() => setWatch({ sceneId: scene.id })}>{'▶'} Watch scene</button>
+              </div>
+
+              <PanelStrip
+                panels={scene.panels}
+                selectedId={lastPanelId !== null && scene.panels.some((p) => p.id === lastPanelId) ? lastPanelId : null}
+                momentsById={momentsById}
+                onSelect={(id) => openPanel(id)}
+                onAdd={addPanel}
+                onDropMoment={dropMoment}
+                onInsertMoment={insertMoment}
+                onMovePanel={(id, pos) => void actions.movePanel(id, scene.id, pos)}
+              />
+            </>
+          )}
         </main>
       </div>
 

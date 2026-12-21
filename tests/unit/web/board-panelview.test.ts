@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { candidateRow, rowEnd, afterUse, nextPanel, type PVTree } from '../../../web/src/board/panelview.js';
+import { candidateGroups, flatOrder, rowEnd, afterUse, nextPanel, type PVTree, type CandidateGroups } from '../../../web/src/board/panelview.js';
 import type { PoolMoment, PoolPanel } from '../../../web/src/board/pool.js';
 
 const T0 = 1_700_000_000;
@@ -18,113 +18,156 @@ const gap = (id: number): PoolPanel => ({ id, state: 'gap', source: 'ai', moment
 const tree = (...scenes: PoolPanel[][]): PVTree => ({ scenes: scenes.map((panels, i) => ({ id: 100 + i, event_id: 1, panels })) });
 const idsOf = (r: { id: number }[]) => r.map((c) => c.id);
 
-describe('candidateRow', () => {
-  it('orders: AI candidates, then similar (nearest first), then unused event moments (stars first, then by time distance)', () => {
-    // panel 1 = CHOOSE with candidates 20, 21 (left = 20); similar of 20 = [30, 31]; event moments 40 (far), 41 (near), 42 (star, far)
+describe('candidateGroups', () => {
+  const keys = (g: { groups: { key: string }[] }) => g.groups.map((x) => x.key);
+  const items = (g: CandidateGroups, key: string) => idsOf(g.groups.find((x) => x.key === key)?.items ?? []);
+
+  it('filled panel: Similar takes (nearest first), ★ from the event (by distance), More = the rest (by distance)', () => {
     const ms = [
-      mo(20, { rec: 1000, similar_ids: [30, 31] }), mo(21, { rec: 1010 }), mo(30, { rec: 5000 }), mo(31, { rec: 6000 }),
-      mo(40, { rec: 9000 }), mo(41, { rec: 1100 }), mo(42, { rec: 8000, user_tier: 'hero' }),
+      mo(1, { rec: 1000, similar_ids: [2, 3] }), mo(2, { rec: 5000 }), mo(3, { rec: 6000 }),
+      mo(4, { rec: 9000, user_tier: 'hero' }), mo(5, { rec: 1100 }), mo(6, { rec: 3000 }), mo(7, { rec: 1200, tier: 'hero' }),
     ];
-    const r = candidateRow(choose(1, [20, 21]), tree([choose(1, [20, 21])]), ms);
-    // 30 and 31 are also "event" moments but must not repeat
-    expect(idsOf(r)).toEqual([21, 30, 31, 42, 41, 40]);
-    expect(r.map((c) => c.group)).toEqual(['ai', 'similar', 'similar', 'event', 'event', 'event']);
+    const p = filled(1, 1);
+    const g = candidateGroups(p, tree([p]), ms);
+    expect(keys(g)).toEqual(['similar', 'star']);
+    expect(items(g, 'similar')).toEqual([2, 3]);
+    expect(items(g, 'star')).toEqual([7, 4]); // by distance to the panel moment
+    expect(idsOf(g.more!.items)).toEqual([5, 6]);
+    expect(g.more!.key).toBe('more');
+    expect(g.moreOpen).toBe(false);
+    expect(g.hidden).toBeNull();
   });
 
-  it('CHOOSE panel: left is the first candidate, so the row starts with the others and never repeats it', () => {
-    const ms = [mo(20), mo(21), mo(22)];
+  it('CHOOSE panel: AI picks (the other candidates) come first; the first candidate is the left side and never offered', () => {
+    const ms = [mo(20, { rec: 1000, similar_ids: [30] }), mo(21), mo(22), mo(30)];
     const p = choose(1, [20, 21, 22]);
-    expect(idsOf(candidateRow(p, tree([p]), ms)).slice(0, 2)).toEqual([21, 22]);
+    const g = candidateGroups(p, tree([p]), ms);
+    expect(keys(g)).toEqual(['ai', 'similar']);
+    expect(items(g, 'ai')).toEqual([21, 22]);
+    expect(items(g, 'similar')).toEqual([30]);
+    expect(g.groups[0].items.every((c) => c.group === 'ai')).toBe(true);
   });
 
-  it('excludes the panel own moment, rejected moments and hidden clips', () => {
+  it('no moment appears twice across similar / ★ / more', () => {
+    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200, tier: 'hero' }), mo(3, { rec: 300 }), mo(4, { rec: 400, tier: 'hero' })];
+    const p = filled(1, 1);
+    const g = candidateGroups(p, tree([p]), ms);
+    expect(items(g, 'similar')).toEqual([2]);
+    expect(items(g, 'star')).toEqual([4]);
+    expect(idsOf(g.more!.items)).toEqual([3]);
+    expect(flatOrder(g, { more: true })).toEqual([2, 4, 3]);
+  });
+
+  it('a Similar takes group with no members stays as an empty group on a filled panel', () => {
+    const ms = [mo(1, { rec: 100 }), mo(2, { rec: 200, tier: 'hero' })];
+    const p = filled(1, 1);
+    const g = candidateGroups(p, tree([p]), ms);
+    expect(keys(g)).toEqual(['similar', 'star']);
+    expect(items(g, 'similar')).toEqual([]);
+  });
+
+  it('never the own moment; rejected moments and hidden clips are not offered', () => {
+    const ms = [mo(1, { rec: 100, similar_ids: [2, 3, 4, 5] }), mo(2, { status: 'rejected' }), mo(3, { hidden: true }), mo(4), mo(5, { similar_ids: [1] })];
+    const p = filled(1, 1);
+    const g = candidateGroups(p, tree([p]), ms);
+    expect(items(g, 'similar')).toEqual([4, 5]);
+  });
+
+  it('same scene: moments of the scene other panels (filled or any CHOOSE candidate) are never offered, in any group', () => {
+    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300, tier: 'hero' }), mo(4, { rec: 400 }), mo(5, { rec: 500 })];
+    const p1 = filled(1, 1);
+    const g = candidateGroups(p1, tree([p1, filled(2, 2), choose(3, [3, 4])]), ms);
+    expect(flatOrder(g, { more: true, hidden: true })).toEqual([5]);
+  });
+
+  it('CHOOSE own other candidates are still offered even if another same-scene panel uses a different one', () => {
+    const ms = [mo(20), mo(21), mo(22)];
+    const p1 = choose(1, [20, 21, 22]);
+    const g = candidateGroups(p1, tree([p1, filled(2, 22)]), ms);
+    expect(items(g, 'ai')).toEqual([21]);
+  });
+
+  it('used in another scene: offered with its mark in AI / similar / ★, left out of More', () => {
+    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300, tier: 'hero' }), mo(4, { rec: 400 })];
+    const p1 = filled(1, 1);
+    const g = candidateGroups(p1, tree([p1], [filled(2, 2), filled(3, 3), filled(4, 4)]), ms);
+    expect(items(g, 'similar')).toEqual([2]);
+    expect(g.groups[0].items[0].inPanel).toEqual({ panelId: 2, sceneIndex: 1, panelNo: 1 });
+    expect(items(g, 'star')).toEqual([3]);
+    expect(g.groups[1].items[0].inPanel).toEqual({ panelId: 3, sceneIndex: 1, panelNo: 2 });
+    expect(g.more).toBeNull();
+  });
+
+  it('More is expanded from the start only when every group before it is empty', () => {
+    const ms = [mo(1, { rec: 100 }), mo(2, { rec: 200 })];
+    const p = filled(1, 1);
+    const g = candidateGroups(p, tree([p]), ms);
+    expect(g.moreOpen).toBe(true);
+    expect(flatOrder(g, {})).toEqual([2]);
+    const ms2 = [mo(1, { rec: 100, similar_ids: [3] }), mo(2, { rec: 200 }), mo(3, { rec: 300 })];
+    const g2 = candidateGroups(p, tree([p]), ms2);
+    expect(g2.moreOpen).toBe(false);
+    expect(flatOrder(g2, {})).toEqual([3]);
+    expect(flatOrder(g2, { more: true })).toEqual([3, 2]);
+  });
+
+  it('only the scene event is considered', () => {
+    const ms = [mo(1, { rec: 100 }), mo(2, { ev: 2, tier: 'hero' }), mo(3, { ev: 1 })];
+    const p = filled(1, 1);
+    expect(flatOrder(candidateGroups(p, tree([p]), ms), { more: true })).toEqual([3]);
+  });
+
+  it('empty panel: look groups of >= 2 (groups with a ★ first, then by time), then Single takes; inside ★ first then time', () => {
     const ms = [
-      mo(1, { rec: 100, similar_ids: [2, 3, 4, 5] }), mo(2, { status: 'rejected' }), mo(3, { hidden: true }), mo(4), mo(5, { similar_ids: [1] }),
+      mo(1, { rec: 100, look_group: 7 }), mo(2, { rec: 150, look_group: 7 }),
+      mo(3, { rec: 500, look_group: 8 }), mo(4, { rec: 600, look_group: 8, tier: 'hero' }),
+      mo(5, { rec: 50, look_group: 9 }), // alone in its group (others used / out): single
+      mo(6, { rec: 70 }),
+      mo(9, { rec: 10, look_group: 5 }), // used in the same scene: not offered, so group 5 does not exist
+    ];
+    const t = tree([gap(10), filled(11, 9)]);
+    const g = candidateGroups(t.scenes[0].panels[0], t, ms);
+    expect(g.groups.map((x) => [x.key, x.index, idsOf(x.items)])).toEqual([
+      ['look', 1, [4, 3]],
+      ['look', 2, [1, 2]],
+      ['single', undefined, [5, 6]],
+    ]);
+    expect(g.more).toBeNull();
+    expect(g.moreOpen).toBe(false);
+  });
+
+  it('empty panel: moments used in other scenes are left out', () => {
+    const ms = [mo(1, { rec: 100 }), mo(2, { rec: 200 })];
+    const t = tree([gap(10)], [filled(11, 1)]);
+    const g = candidateGroups(t.scenes[0].panels[0], t, ms);
+    expect(g.groups.flatMap((x) => idsOf(x.items))).toEqual([2]);
+  });
+
+  it('hidden: rejected moments that would belong to a group are left out and collected (clip-hidden ones vanish)', () => {
+    const ms = [
+      mo(1, { rec: 100, similar_ids: [2] }), mo(2, { status: 'rejected', rec: 200 }), mo(3, { status: 'rejected', rec: 150 }),
+      mo(4, { hidden: true, status: 'rejected' }), mo(5, { rec: 300 }),
     ];
     const p = filled(1, 1);
-    expect(idsOf(candidateRow(p, tree([p]), ms))).toEqual([4, 5]);
+    const g = candidateGroups(p, tree([p]), ms);
+    expect(items(g, 'similar')).toEqual([]);
+    expect(idsOf(g.hidden!.items)).toEqual([3, 2]); // by distance to the spot
+    expect(g.hidden!.key).toBe('hidden');
+    expect(flatOrder(g, { more: true })).toEqual([5]);
+    expect(flatOrder(g, { more: true, hidden: true })).toEqual([5, 3, 2]);
   });
 
-  it('similar moment used in another panel of the same scene is not offered; unused ones stay', () => {
-    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300 }), mo(4, { rec: 400 })];
-    const p1 = filled(1, 1);
-    const p2 = filled(2, 2);
-    const p3 = filled(3, 3);
-    expect(idsOf(candidateRow(p1, tree([p1, p2, p3]), ms))).toEqual([4]);
-  });
-
-  it('similar moment used in a panel of another scene is offered with its mark, but not in the event group', () => {
-    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300 }), mo(4, { rec: 400 })];
-    const p1 = filled(1, 1);
-    const r = candidateRow(p1, tree([p1], [filled(2, 2), filled(3, 3)]), ms);
-    expect(idsOf(r)).toEqual([2, 4]);
-    expect(r[0].inPanel).toEqual({ panelId: 2, sceneIndex: 1, panelNo: 1 });
-    expect(r[1].inPanel).toBeNull();
-  });
-
-  it('CHOOSE candidate also filled in another panel of the same scene is not offered; one used in another scene is, marked', () => {
-    const ms = [mo(20), mo(21), mo(22)];
-    const p1 = choose(1, [20, 21, 22]);
-    const r = candidateRow(p1, tree([p1, filled(2, 21)], [filled(3, 22)]), ms);
-    expect(idsOf(r)).toEqual([22]);
-    expect(r[0].inPanel).toEqual({ panelId: 3, sceneIndex: 1, panelNo: 1 });
-  });
-
-  it('a moment among another same-scene CHOOSE panel candidates is not offered (any group)', () => {
-    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300 }), mo(4, { rec: 400 })];
-    const p1 = filled(1, 1);
-    const p2 = choose(2, [2, 3]);
-    expect(idsOf(candidateRow(p1, tree([p1, p2]), ms))).toEqual([4]);
-  });
-
-  it('a moment used in the same scene and in another scene is not offered', () => {
-    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 })];
-    const p1 = filled(1, 1);
-    expect(idsOf(candidateRow(p1, tree([p1, filled(2, 2)], [filled(3, 2)]), ms))).toEqual([]);
-  });
-
-  it('the CHOOSE panel own other candidates are still offered', () => {
-    const ms = [mo(20), mo(21), mo(22)];
-    const p1 = choose(1, [20, 21, 22]);
-    expect(idsOf(candidateRow(p1, tree([p1, filled(2, 22)]), ms))).toEqual([21]);
-  });
-
-  it('only the scene event is considered for the event group', () => {
-    const ms = [mo(1, { rec: 100 }), mo(2, { ev: 2 }), mo(3, { ev: 1 })];
-    const p = filled(1, 1);
-    expect(idsOf(candidateRow(p, tree([p]), ms))).toEqual([3]);
-  });
-
-  it('event group is sorted by distance to the panel moment recording time (both directions)', () => {
-    const ms = [mo(1, { rec: 1000 }), mo(2, { rec: 1500 }), mo(3, { rec: 900 }), mo(4, { rec: 200 })];
-    const p = filled(1, 1);
-    expect(idsOf(candidateRow(p, tree([p]), ms))).toEqual([3, 2, 4]);
-  });
-
-  it('empty panel: spot = midpoint of the neighbours times', () => {
-    // neighbours at 1000 and 2000 -> spot 1500
-    const ms = [mo(1, { rec: 1000 }), mo(2, { rec: 2000 }), mo(3, { rec: 1450 }), mo(4, { rec: 1100 }), mo(5, { rec: 3000 })];
-    const t = tree([filled(10, 1), gap(11), filled(12, 2)]);
-    expect(idsOf(candidateRow(t.scenes[0].panels[1], t, ms))).toEqual([3, 4, 5]);
-  });
-
-  it('empty panel with one neighbour uses that neighbour time; with none uses the earliest time of the scene event', () => {
-    const ms = [mo(1, { rec: 1000 }), mo(3, { rec: 3000 }), mo(4, { rec: 1200 }), mo(5, { rec: 500 })];
-    const one = tree([filled(10, 1), gap(11)]);
-    expect(idsOf(candidateRow(one.scenes[0].panels[1], one, ms))).toEqual([4, 5, 3]);
-    const none = tree([gap(11)]);
-    expect(idsOf(candidateRow(none.scenes[0].panels[0], none, ms))).toEqual([5, 1, 4, 3]);
-  });
-
-  it('stars first inside the event group even when farther away', () => {
-    const ms = [mo(1, { rec: 1000 }), mo(2, { rec: 1010 }), mo(3, { rec: 5000, tier: 'hero' })];
-    const p = filled(1, 1);
-    expect(idsOf(candidateRow(p, tree([p]), ms))).toEqual([3, 2]);
+  it('hidden on an empty panel; none -> null', () => {
+    const ms = [mo(1, { rec: 100 }), mo(2, { status: 'rejected' })];
+    const t = tree([gap(10)]);
+    const g = candidateGroups(t.scenes[0].panels[0], t, ms);
+    expect(idsOf(g.hidden!.items)).toEqual([2]);
+    expect(candidateGroups(t.scenes[0].panels[0], t, [mo(1)]).hidden).toBeNull();
   });
 
   it('unknown candidate ids are skipped', () => {
     const p = choose(1, [20, 99, 21]);
-    expect(idsOf(candidateRow(p, tree([p]), [mo(20), mo(21)]))).toEqual([21]);
+    expect(items(candidateGroups(p, tree([p]), [mo(20), mo(21)]), 'ai')).toEqual([21]);
   });
 });
 
