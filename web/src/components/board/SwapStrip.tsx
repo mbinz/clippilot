@@ -15,7 +15,7 @@ interface Props {
 /** Top of the swap view: back to the board, the scene's shots as small thumbnails (current highlighted, empty dashed). */
 export function SwapStrip({ scene, selectedId, momentsById, onBack, onSelect }: Props) {
   return (
-    <div className="mb-3 flex items-center gap-3">
+    <div className="mb-3 flex flex-none items-center gap-3">
       <button className={btnGhost} onClick={onBack} title="Back to the board (Esc)">{'←'} Board</button>
       <b className="whitespace-nowrap">{scene.name}</b>
       <div className="flex min-w-0 gap-1.5 overflow-x-auto py-1">

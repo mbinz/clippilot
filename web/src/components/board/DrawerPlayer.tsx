@@ -91,12 +91,12 @@ export function DrawerPlayer({ src, a, b, rate, duration, fps, hint, videoRef, s
   return (
     <>
       <div
-        className={`relative overflow-hidden rounded-[10px] bg-black ${box ? 'mx-auto' : 'aspect-video'}`}
+        className={`relative overflow-hidden rounded-[10px] bg-black ${box ? 'mx-auto' : 'aspect-video min-[901px]:aspect-auto min-[901px]:min-h-0 min-[901px]:flex-1'}`}
         style={box ? { width: box.w, height: box.h } : undefined}
       >
         <video
           ref={videoRef}
-          className="block h-full w-full cursor-pointer object-contain"
+          className="absolute inset-0 block h-full w-full cursor-pointer object-contain"
           src={src ?? undefined}
           muted={muted}
           playsInline

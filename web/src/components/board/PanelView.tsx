@@ -68,7 +68,7 @@ function useViewport(): { w: number; h: number } {
 const emptyFrame = 'flex aspect-video items-center justify-center rounded-[10px] border border-dashed border-bd-line2 bg-black text-bd-dim';
 
 /** ⋯ menu: show in Finder. */
-function MoreMenu({ m, onFinder }: { m: PM; onFinder: (m: PM) => void }) {
+function MoreMenu({ m, onFinder, onDelete }: { m: PM; onFinder: (m: PM) => void; onDelete?: () => void }) {
   const [open, setOpen] = useState(false);
   const item = 'block w-full cursor-pointer whitespace-nowrap border-0 bg-transparent px-3 py-1.5 text-left text-bd-text hover:bg-bd-s2';
   return (
@@ -79,6 +79,7 @@ function MoreMenu({ m, onFinder }: { m: PM; onFinder: (m: PM) => void }) {
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute bottom-full right-0 z-20 mb-1 overflow-hidden rounded-lg border border-bd-line2 bg-bd-s1 py-1 shadow-lg">
             <button className={item} onClick={() => { setOpen(false); onFinder(m); }}>Show in Finder</button>
+            {onDelete && <button className={`${item} !text-bd-bad`} onClick={() => { setOpen(false); onDelete(); }}>Delete panel</button>}
           </div>
         </>
       )}
@@ -87,7 +88,7 @@ function MoreMenu({ m, onFinder }: { m: PM; onFinder: (m: PM) => void }) {
 }
 
 /** ★ / ✕ / ⋯ of one moment. */
-function MomentTools({ m, p }: { m: PM; p: PanelViewProps }) {
+function MomentTools({ m, p, withDelete }: { m: PM; p: PanelViewProps; withDelete?: boolean }) {
   const [reasons, setReasons] = useState(false);
   useEffect(() => setReasons(false), [m.id]);
   const out = isOut(m);
@@ -109,7 +110,7 @@ function MomentTools({ m, p }: { m: PM; p: PanelViewProps }) {
           </>
         )}
         <div className="flex-1" />
-        <MoreMenu m={m} onFinder={p.onFinder} />
+        <MoreMenu m={m} onFinder={p.onFinder} onDelete={withDelete ? p.onDelete : undefined} />
       </div>
       {reasons && !out && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -240,9 +241,9 @@ export function PanelView(p: PanelViewProps) {
     <section
       className={fs
         ? 'fixed inset-0 z-50 flex flex-col overflow-hidden bg-black p-3'
-        : 'my-1 w-full rounded-xl border border-bd-line2 bg-bd-s1 p-3.5 max-[900px]:fixed max-[900px]:inset-0 max-[900px]:z-[15] max-[900px]:my-0 max-[900px]:overflow-auto max-[900px]:rounded-none'}
+        : 'my-1 flex w-full flex-col rounded-xl border border-bd-line2 bg-bd-s1 p-3.5 min-[901px]:my-0 min-[901px]:min-h-0 min-[901px]:flex-1 max-[900px]:fixed max-[900px]:inset-0 max-[900px]:z-[15] max-[900px]:my-0 max-[900px]:overflow-auto max-[900px]:rounded-none'}
     >
-      <div className={`flex flex-wrap items-center gap-2 ${fs ? 'h-10 flex-none' : 'mb-2.5'}`}>
+      <div className={`flex flex-none flex-wrap items-center gap-2 ${fs ? 'h-10' : 'mb-2.5'}`}>
         <span className="text-[10.5px] font-semibold uppercase tracking-[.08em] text-bd-muted">
           Panel {index + 1} of {scene.panels.length} {'·'} {scene.name}
         </span>
@@ -265,7 +266,7 @@ export function PanelView(p: PanelViewProps) {
         {!fs && <button className={btnGhost} onClick={p.onClose} title="Close (Esc)">{'✕'}</button>}
       </div>
 
-      <div className={fs ? 'flex min-h-0 flex-1 items-center justify-center gap-4 overflow-auto' : 'grid grid-cols-2 gap-4 max-[700px]:grid-cols-1'}>
+      <div className={fs ? 'flex min-h-0 flex-1 items-center justify-center gap-4 overflow-auto' : 'grid grid-cols-2 gap-4 max-[700px]:grid-cols-1 min-[901px]:min-h-0 min-[901px]:flex-1 min-[901px]:grid-rows-[minmax(0,1fr)]'}>
         {/* left: what is in the panel; a moment dropped here is used */}
         <div
           onDragOver={(e) => {
@@ -284,9 +285,9 @@ export function PanelView(p: PanelViewProps) {
             if (mid && mid !== left?.id) p.onDropUse(mid);
           }}
           style={colStyle('left')}
-          className={`flex min-w-0 flex-col ${fs ? 'flex-none' : `rounded-[10px] border-2 p-2 ${dropOver ? 'border-solid border-bd-focus' : tone}`}`}
+          className={`flex min-h-0 min-w-0 flex-col ${fs ? 'flex-none' : `rounded-[10px] border-2 p-2 ${dropOver ? 'border-solid border-bd-focus' : tone}`}`}
         >
-          <div className={`mb-1.5 flex items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
+          <div className={`mb-1.5 flex flex-none items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
             {panel.state === 'filled' && (panel.source === 'user' ? <span className={tagMine}>{'✓'} YOURS</span> : <span className={tagAi}>AI</span>)}
             {undecided && <span className={tagAi}>AI default {'·'} not decided</span>}
             {panel.state === 'gap' && <span className={kbd}>empty panel</span>}
@@ -315,29 +316,27 @@ export function PanelView(p: PanelViewProps) {
               />
               {fs ? null : (
                 <>
-                  <p className="mb-0 mt-2 line-clamp-2 text-[12.5px] text-[#cfd3db]">
+                  <p className="mb-0 mt-2 line-clamp-1 flex-none text-[12.5px] text-[#cfd3db]" title={left.description}>
                     {left.description}
                   </p>
-                  <div className="mt-2.5"><MomentTools m={left} p={p} /></div>
+                  <div className="mt-2 flex-none"><MomentTools m={left} p={p} withDelete /></div>
                 </>
               )}
             </>
           ) : (
-            <div className={emptyFrame}>empty {'—'} drop or pick a moment</div>
-          )}
-          {!fs && (
-            <div className="mt-2.5 flex justify-end">
-              <button className={btnDanger} onClick={p.onDelete}>Delete panel</button>
-            </div>
+            <>
+              <div className={emptyFrame}>empty {'—'} drop or pick a moment</div>
+              {!fs && <div className="mt-2 flex flex-none justify-end"><button className={btnDanger} onClick={p.onDelete}>Delete panel</button></div>}
+            </>
           )}
         </div>
 
         {/* right: the candidate (drag it onto the left side to use it) */}
         <div
           style={colStyle('right')}
-          className={`flex min-w-0 flex-col ${fs ? 'flex-none' : 'rounded-[10px] border-2 border-solid border-bd-line p-2'}`}
+          className={`flex min-h-0 min-w-0 flex-col ${fs ? 'flex-none' : 'rounded-[10px] border-2 border-solid border-bd-line p-2'}`}
         >
-          <div className={`mb-1.5 flex items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
+          <div className={`mb-1.5 flex flex-none items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
             <span className={kbd}>
               {right ? `Candidate${rightIndex >= 0 ? ` ${rightIndex + 1} of ${flat.length}` : ''}` : 'No candidate'}
               {right && p.usage[right.id] ? ` · in panel ${p.usage[right.id].panelNo}` : ''}
@@ -348,6 +347,7 @@ export function PanelView(p: PanelViewProps) {
           {right ? (
             <>
               <div
+                className="flex min-h-0 flex-col min-[901px]:flex-1"
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.setData('text/plain', String(right.id));
@@ -375,11 +375,11 @@ export function PanelView(p: PanelViewProps) {
               </div>
               {fs ? null : (
                 <>
-                  <p className="mb-0 mt-2 line-clamp-2 text-[12.5px] text-[#cfd3db]">
+                  <p className="mb-0 mt-2 line-clamp-1 flex-none text-[12.5px] text-[#cfd3db]" title={right.description}>
                     {right.description}{' '}
                     <span className={kbd}>{kindLabel(right)}</span>
                   </p>
-                  <div className="mt-2.5"><MomentTools m={right} p={p} /></div>
+                  <div className="mt-2 flex-none"><MomentTools m={right} p={p} /></div>
                 </>
               )}
             </>
@@ -390,7 +390,7 @@ export function PanelView(p: PanelViewProps) {
       </div>
 
       {/* grouped candidates (hidden in full screen) */}
-      {!fs && <div className="mt-3.5 border-t border-bd-line pt-3">
+      {!fs && <div className="mt-3 flex-none border-t border-bd-line pt-2.5">
         <div className="mb-2 flex items-center gap-2">
           <b className="text-[11px] font-semibold uppercase tracking-[.07em] text-bd-muted">Candidates</b>
           <span className={kbd}>{flat.length} {'·'} {'←'} {'→'} step, Enter use, Tab next shot, Esc board, C subtitles</span>

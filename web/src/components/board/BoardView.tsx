@@ -276,7 +276,7 @@ export function BoardView({ projectId }: Props) {
         exporting={exporting}
       />
 
-      <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)] overflow-hidden max-[900px]:grid-cols-[minmax(0,1fr)] max-[900px]:grid-rows-[auto_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden max-[900px]:grid-cols-[minmax(0,1fr)] max-[900px]:grid-rows-[auto_minmax(0,1fr)]">
         <SceneNav
           scenes={scenes}
           selectedId={scene.id}
@@ -304,7 +304,14 @@ export function BoardView({ projectId }: Props) {
           }}
         />
 
-        <main ref={mainRef} className="min-w-0 overflow-auto px-[22px] pb-[60px] pt-4 max-[900px]:px-4 max-[900px]:pt-3">
+        <main
+          ref={mainRef}
+          className={`min-w-0 px-[22px] pt-4 max-[900px]:px-4 max-[900px]:pt-3 ${
+            selPanel
+              ? 'overflow-auto pb-[60px] min-[901px]:flex min-[901px]:min-h-0 min-[901px]:flex-col min-[901px]:overflow-hidden min-[901px]:pb-3'
+              : 'overflow-auto pb-[60px]'
+          }`}
+        >
           {selPanel && groups ? (
             <>
               <SwapStrip
