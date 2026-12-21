@@ -51,9 +51,9 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [x] **Board editing** BE1–BE5 — done 2026-11-26: panel grid + drag/insert, two-up panel view, pool ≈ marks + ghost
   placement (no side drawer), create a moment (`moment add`), full-screen compare, moment descriptions (`moment
   describe`); migrations 030/031 — [spec](docs/specs/board-editing.md)
-- [ ] **Board BT5** swap view locked to the window: strip fixed on top, candidates fixed at the bottom, players fill the
-  rest; + drag a candidate onto a shot / between shots in the strip (lost in BT3) — [spec](docs/specs/board-views.md)
-  (user, 2026-12-21)
+- [x] **Board BT5** swap view locked to the window (strip top, candidates bottom, players fill the rest, equal
+  heights) + drag a candidate onto a shot in the strip — done 2026-12-21, checked at 1280×800 / 1440×900 / 1920×1080.
+  Insert slots between strip shots not tried by hand (synthetic drag) — part of the Safari pass
 - [ ] Safari pass of the trimmed board (scene + panel drag by hand, sound/loop sync, portrait clips, Watch) — now due
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded
