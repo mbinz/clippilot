@@ -64,4 +64,45 @@ describe('analyzeAware (A2 order)', () => {
     expect(r.success).toBe(1);
     expect(ctx).toBeUndefined();
   });
+
+  it('F1: a fresh project gets look fingerprints in the same run (decided after the analysis)', async () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    runMigrations(db);
+    const clips = new ClipRepository(db), highlights = new HighlightRepository(db);
+    const clip = clips.insert({
+      project_id: null, file_path: '/v/a.mp4', proxy_path: null, file_hash: 'h', file_size: 1, duration_sec: 20, resolution: null,
+      fps: 25, nb_frames: null, has_video: 1, has_audio: 0, codec: null, recorded_at: null, start_timecode: null,
+      location: null, manual_tags: null, people: null,
+    });
+    const client = { analyzeVideo: async () => ({ scenes: [], clip_summary: 's', highlights: [{ start_sec: 8, end_sec: 12, description: 'x', tier: 'solid' as const, shot: 'wide' as const, role: 'action' as const }] } as any) };
+    const embedder = { model: 'fake', embed: async (imgs: Buffer[]) => imgs.map(() => new Float32Array([1, 0])) };
+    let made = 0;
+    const steps = { transcribe: async () => {}, measure: async () => {} };
+    const r = await analyzeAware([clip], DEFAULT_CONFIG, { clips, highlights, transcripts: new TranscriptRepository(db), motion: new MotionRepository(db) },
+      steps, () => {}, client, undefined,
+      { makeLook: async () => { made++; return { embedder, grab: async () => Buffer.from('x') }; }, doneClips: [] });
+    expect(made).toBe(1);
+    expect(r.look?.created).toBe(1);
+    expect(highlights.findByClip(clip.id)[0]!.look_vec).not.toBeNull();
+  });
+
+  it('F1: nothing to fingerprint -> the embedder is never created', async () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    runMigrations(db);
+    const clips = new ClipRepository(db), highlights = new HighlightRepository(db);
+    const clip = clips.insert({
+      project_id: null, file_path: '/v/a.mp4', proxy_path: null, file_hash: 'h', file_size: 1, duration_sec: 20, resolution: null,
+      fps: 25, nb_frames: null, has_video: 1, has_audio: 0, codec: null, recorded_at: null, start_timecode: null,
+      location: null, manual_tags: null, people: null,
+    });
+    const client = { analyzeVideo: async () => ({ scenes: [], clip_summary: 's', highlights: [] } as any) };
+    let made = 0;
+    const r = await analyzeAware([clip], DEFAULT_CONFIG, { clips, highlights, transcripts: new TranscriptRepository(db), motion: new MotionRepository(db) },
+      { transcribe: async () => {}, measure: async () => {} }, () => {}, client, undefined,
+      { makeLook: async () => { made++; throw new Error('no'); }, doneClips: [] });
+    expect(made).toBe(0);
+    expect(r.look).toBeUndefined();
+  });
 });

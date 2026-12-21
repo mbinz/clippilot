@@ -5,6 +5,7 @@ import type { HighlightRepository } from '../../db/repositories/highlight.reposi
 import type { TranscriptRepository } from '../../db/repositories/transcript.repository.js';
 import type { MotionRepository } from '../../db/repositories/motion.repository.js';
 import { writeMomentColumns } from '../motion/index.js';
+import { lookState } from '../look/stale.js';
 import { fillLookFingerprints, type LookDeps, type LookResult } from '../look/index.js';
 import { analyzeClips, type AnalysisClient, type AnalyzeResult } from './index.js';
 
@@ -28,7 +29,7 @@ export async function analyzeAware(
   onProgress: (current: number, filename: string) => void,
   client?: AnalysisClient,
   onStepError: (step: 'transcribe' | 'measure', err: unknown) => void = () => {},
-  lookOpts?: { look: LookDeps; doneClips: Clip[]; onMoment?: (clip: Clip, momentId: number, seconds: number) => void },
+  lookOpts?: { makeLook: () => Promise<LookDeps>; doneClips: Clip[]; onMoment?: (clip: Clip, momentId: number, seconds: number) => void },
 ): Promise<AnalyzeResult & { look?: LookResult }> {
   try { await steps.transcribe(clips); } catch (err) { onStepError('transcribe', err); }
   try { await steps.measure(clips); } catch (err) { onStepError('measure', err); }
@@ -40,7 +41,9 @@ export async function analyzeAware(
   if (lookOpts) {
     const seen = new Set<number>();
     const all = [...clips, ...lookOpts.doneClips].filter((c) => !seen.has(c.id) && !!seen.add(c.id));
-    result.look = await fillLookFingerprints(all, repos, lookOpts.look, lookOpts.onMoment);
+    // F1: decide after the analysis, so the moments it just created count (fresh project: one run is enough).
+    const needsLook = all.some((c) => c.has_video && repos.highlights.findByClip(c.id).some((h) => lookState(h) !== 'fresh'));
+    if (needsLook) result.look = await fillLookFingerprints(all, repos, await lookOpts.makeLook(), lookOpts.onMoment);
   }
   return result;
 }

@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { Command } from 'commander';
-import { lookState } from '../../core/look/stale.js';
 import { createSiglipEmbedder, SIGLIP_MODEL_ID, LOOK_MODEL_DIR } from '../../core/look/siglip.js';
 import chalk from 'chalk';
 import { createDb } from '../../db/connection.js';
@@ -110,15 +109,11 @@ export async function runAnalyze(basePath: string, options: AnalyzeRunOptions): 
         console.log(`  Measured: ${mo.measured} clips, errors: ${mo.failed} (${mo.shakes.high} shakes, ${mo.shakes.low} low confidence)`);
       },
     };
-    const needsLook = [...clipRepo.findByIds(pending.map((c) => c.id)), ...doneClips].some((c) => c.has_video && highlightRepo.findByClip(c.id).some((h) => lookState(h) !== 'fresh'));
-    const look = needsLook
-      ? { embedder: await createSiglipEmbedder({ onFirstDownload: (size) => console.log(`Downloading the look model (${SIGLIP_MODEL_ID}, ${size}) once to ${LOOK_MODEL_DIR} ...`) }) }
-      : undefined;
     const result = await analyzeAware(clipRepo.findByIds(pending.map((c) => c.id)), config,
       { clips: clipRepo, highlights: highlightRepo, transcripts: transcriptRepo, motion: motionRepo }, steps,
       (current, filename) => { bar.update(current, { filename }); }, undefined,
       (step, err) => console.error(chalk.yellow(`${step} failed, analysing without it: ${err instanceof Error ? err.message : String(err)}`)),
-      look ? { look, doneClips, onMoment: (c, id, sec) => console.log(`  look ${path.basename(c.file_path)} moment ${id}: ${sec.toFixed(2)} s`) } : undefined);
+      { makeLook: async () => ({ embedder: await createSiglipEmbedder({ onFirstDownload: (size) => console.log(`Downloading the look model (${SIGLIP_MODEL_ID}, ${size}) once to ${LOOK_MODEL_DIR} ...`) }) }), doneClips, onMoment: (c, id, sec) => console.log(`  look ${path.basename(c.file_path)} moment ${id}: ${sec.toFixed(2)} s`) });
 
     const projectIds = new Set(pending.map((c) => c.project_id).filter((id): id is number => id !== null));
     for (const projectId of projectIds) {
