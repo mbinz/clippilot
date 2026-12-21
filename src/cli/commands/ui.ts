@@ -4,7 +4,23 @@ import { createDb } from '../../db/connection.js';
 import { runMigrations } from '../../db/migrations/runner.js';
 import { loadConfig } from '../../core/config/manager.js';
 import { resolveDbPath } from '../../utils/fs.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { webBuildNeeded, newestMtime } from '../../core/server/web-build.js';
 import { startServer } from '../../core/server/index.js';
+
+/** F2: rebuild dist/web when it is missing or older than web/src; on failure warn and serve what exists. */
+function ensureFreshWebBuild(): void {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  let indexMtime: number | null = null;
+  try { indexMtime = fs.statSync(path.join(root, 'dist', 'web', 'index.html')).mtimeMs; } catch { /* missing */ }
+  if (!webBuildNeeded(indexMtime, newestMtime(path.join(root, 'web', 'src')))) return;
+  console.log(chalk.dim('Web UI is missing or out of date, building it (npm run web:build) ...'));
+  const r = spawnSync('npm', ['run', 'web:build'], { cwd: root, stdio: 'inherit' });
+  if (r.status !== 0) console.error(chalk.yellow('Web build failed; serving the existing build. Run "npm run web:build" to see the errors.'));
+}
 
 export function registerUiCommand(parent: Command): void {
   parent
@@ -13,6 +29,7 @@ export function registerUiCommand(parent: Command): void {
     .option('-p, --port <port>', 'Port number', String)
     .option('--no-open', 'Do not open browser automatically')
     .action(async (options) => {
+      ensureFreshWebBuild();
       const basePath = process.cwd();
       const config = await loadConfig(basePath);
       const port = options.port ? parseInt(options.port, 10) : config.web_ui_port;

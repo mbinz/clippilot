@@ -11,3 +11,4 @@ dist/
 *.log
 tests/fixtures/sample-videos/*.mp4
 mockups/*.data.js
+web/tsconfig.tsbuildinfo
