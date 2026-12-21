@@ -23,6 +23,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 ### Now
 - [x] **Board trim** BT1 removal slice — done 2026-12-20 (pool, seen, ghost, create moment, descriptions, speed,
   intent, per-side full screen, hide clip gone; 1383 tests)
+- [ ] **Board subtitles (BT-S)** — spoken sentence under the playing video, "…" where a panel cuts it, `C` toggles;
+  review only. Spec: docs/specs/board-views.md (BT-S). From the first Lissabon review (2026-12-21)
 - [ ] **Board trim** next: **mockup ready for review** (`mockups/board-trim.html`: watch / swap / reorder on the real
   Arrifana cut), then slices — [spec](docs/specs/board-views.md#bt1--removal-slice-first-before-anything-new)
 - [x] **Agent fixes** AF1 story order — done 2026-12-20: `weak_opener` draft warning + drafting rule on scene order
@@ -71,6 +73,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [ ] **Phone review** — Mac as server via Tailscale
 
 ### Cleanup (any gap)
+- [ ] `clippilot ui` serves `dist/web`, which is only rebuilt by hand (`npm run web:build`) — was a month stale
+  (pre-BT1) on 2026-12-21; build it as part of `ui` or warn when older than `web/src`
 - [ ] **Bug:** `analyze` on a fresh project skips look fingerprints — `needsLook` is decided before the Gemini step
   creates moments (`src/cli/commands/analyze.ts:113`); workaround: run `analyze` again (no AI calls). Found on Lissabon
 - [ ] Dead S1 motion code

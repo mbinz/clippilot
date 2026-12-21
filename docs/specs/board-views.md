@@ -1,6 +1,6 @@
 # Board trim — watch, swap, reorder
 
-Status: **grilled 2026-12-20; BT1 (removal) done; mockup ready for review** — [mockups/board-trim.html](../../mockups/board-trim.html)
+Status: **grilled 2026-12-20; BT1 (removal) done; mockup ready for review; BT-S (subtitles) specced 2026-12-21** — [mockups/board-trim.html](../../mockups/board-trim.html)
 (serve: `npx tsx scripts/mockups/serve.ts 4318 mockups "$HOME/Video/ClipPilot Arrifana/.clippilot/proxies"`, data from
 `scripts/mockups/extract-mockup-data.ts`; usability faked from jitter). Replaces the 2026-11-27 "board views lock-in"
 outcome (its mockup `mockups/board-views.html` assumed a pool and is superseded). No slices yet except the removal slice sketch below; the
@@ -64,6 +64,7 @@ panels, BE1) is for orientation and jumping to a panel.
 | Create a moment (BE4, `moment add`) | CLI only, for the agent |
 | Moment description edit (BE5, `moment describe`) | CLI only, for the agent |
 | Per-side full screen with timeline + transcript (BE5) | gone (`F` both-sides stays) |
+| Transcript panel | gone — replaced by subtitles while playing (BT-S, 2026-12-21) |
 | Speed | Resolve (agent's suggestion is kept, not editable on the board) |
 | Panel intent text | chat |
 | Hide clip | gone (triage + 👎 cover it) |
@@ -150,6 +151,53 @@ no pool under the grid; clicking a panel opens the two-up without description / 
 hide controls; Use this, swap-back, ★, 👎, trim, `F`, Show in Finder work; insert slot → empty panel → a candidate
 from the event → Use this fills it; panel drag and preview work; every edit is one undo step. Commit message notes
 "UI-only parts not unit-tested".
+
+## BT-S — Subtitles while watching (2026-12-21)
+
+**Why:** first Lissabon review: "I need to see right away whether somebody speaks, and what." The transcript exists
+(141 of 151 Lissabon clips, Whisper, word-timed); the board just doesn't show it since BT1. Review only — **nothing goes
+to the export**. Serves the verb *watch*; it is not the old transcript panel (nothing to click or read separately).
+
+**Behaviour**
+- Wherever a video **plays** on the board, the spoken sentence at the playhead shows as a subtitle: the scene / cut
+  preview (`PreviewModal`), both sides of the panel view two-up (`DrawerPlayer` via `ClipPlayer`, each side its own
+  clip) and `F` full screen. **Not** on the grid's hover thumbnails (`VideoThumb`) — calm view, no text in grids.
+- Look: bottom centre over the picture, white, semi-bold, text shadow + a faint dark backing, at most 2 lines, about
+  the size of the preview's scene title. Not interactive. Language as transcribed (no translation).
+- Cue at time `t`: the sentence with `start <= t < end`; nothing between sentences, nothing for clips without a
+  transcript (no placeholder, no "no speech" label).
+- **Long sentences** (> 84 characters) are split at word boundaries into chunks of at most 84 characters; each chunk
+  gets a share of the sentence's time proportional to its length. (The route returns sentences, not words — keep it so.)
+- **Cut-off speech is visible:** when the sentence started before the moment's in point, the cue starts with "…"; when
+  it runs past the out point, it ends with "…" (the same rule as `speech_cut`). Range = the panel's moment range
+  (preview: the current panel's range; two-up: that side's moment range).
+- **Toggle:** key `C` turns subtitles on / off on every player at once; default **on**; remembered in `localStorage`
+  (`clippilot.subtitles`). Listed with the other key hints where the panel view shows them. A view setting — no undo
+  entry.
+- Data: `GET /clips/:id/transcript` (exists, tested in `tests/unit/core/server/routes/cuts.test.ts`). Re-add
+  `fetchTranscript(clipId)` to `web/src/board/api.ts`; fetch once per clip and cache for the session (the preview
+  prefetches the next panel's clip with its video). A failed fetch = no subtitles for that clip, no error UI.
+
+**Tests first** — new `tests/unit/web/board-subtitles.test.ts`, pure helpers in a new `web/src/board/subtitles.ts`:
+- `cueAt(cues, t)`: inside a sentence → it; between sentences, before the first, after the last, empty list → null;
+  the boundary `t === end` belongs to the next sentence, not this one.
+- `splitCue(cue, max = 84)`: short sentence unchanged; long one → chunks ≤ max at word boundaries, times contiguous,
+  covering exactly `[start, end)`, shares proportional to length; a single word longer than max stays one chunk.
+- `cutMarks(cue, a, b)`: "…" prefix when `cue.start < a`, suffix when `cue.end > b`, both, neither (a sentence ending
+  exactly at `b` is not cut). Applied to the sentence before splitting: only the first chunk gets the prefix, only the
+  last the suffix.
+- `subtitlesOn(storage)` / `toggleSubtitles(storage)`: default true, toggles and persists; a broken stored value = true.
+- No server change, so no new server test; the existing route test must stay green.
+
+**Not in this slice:** export / burned-in subtitles; editing the text; detecting text filmed in the picture (signs,
+menus — OCR); translation; a draft warning for cut-off speech (agent side, see agent-fixes); confidence styling for
+approximate kids' speech.
+
+**Done when:** `npm run typecheck && npm run test:all` green; on a **scratch copy** of `~/Video/ClipPilot Lissabon`
+(`clippilot ui` from the copy after `npm run web:build`, Safari): a panel with speech shows its sentence while it plays
+in the panel view (both sides when both have speech) and in ▶ Preview; a sentence crossing a panel's in / out shows
+"…"; `C` hides / shows on all players and survives a reload; grid hover stays text-free; no console errors. Commit
+message notes "UI-only parts not unit-tested".
 
 ## Deferred / not covered
 

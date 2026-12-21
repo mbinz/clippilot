@@ -112,7 +112,8 @@ finishing.
    - **Reorder** — move / delete panels, reorder / drop scenes.
    - **★ = "this moment is good"**, wherever it's shown, whether or not it ends up in a panel; it steers the draft. **👎** =
      never use. No mark = the agent decides. No star pass — stars come from what you happen to see.
-   - Not on the board: pool, "seen", creating moments, descriptions, intent text, speed, transcripts, critic findings,
+   - **Subtitles while playing** (review only, never exported): who speaks and what, and whether a sentence is cut.
+   - Not on the board: pool, "seen", creating moments, descriptions, intent text, speed, a transcript panel, critic findings,
      new / renamed scenes (chat). Show in Finder stays in a ⋯ menu.
    - Undo for every edit; AI picks and human picks visually distinct; both exportable any time.
 7. **Fill gaps** (theme "Gap fillers + plugins") — reshape the story around what exists, or find a filler for that gap: own library → locally generated (title cards, route map, photo pan/zoom) → stock (plugin) → AI video (plugin).
