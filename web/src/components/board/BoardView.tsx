@@ -13,8 +13,7 @@ import { PanelStrip } from './PanelStrip';
 import { PanelView } from './PanelView';
 import { BriefModal } from './BriefModal';
 import { toggleSubtitlesEverywhere } from '../../board/subtitles';
-import { PreviewModal, type PreviewItem } from './PreviewModal';
-import { panelMedia } from './media';
+import { WatchOverlay } from './WatchOverlay';
 import { exportCut, revealClip, putSelection } from '../../board/api';
 import { selectionKey, type SelectionBody } from '../../board/refresh';
 import { Toast } from './Toast';
@@ -63,7 +62,8 @@ export function BoardView({ projectId }: Props) {
   /** What is open: the panel view under a panel's row (`preview` = the chosen right-hand candidate). */
   const [open, setOpen] = useState<Open>(null);
   const [briefOpen, setBriefOpen] = useState(false);
-  const [preview, setPreview] = useState<PreviewItem[] | null>(null);
+  /** Watch overlay: whole cut (`sceneId` undefined) or one scene. */
+  const [watch, setWatch] = useState<{ sceneId?: number } | null>(null);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -140,8 +140,8 @@ export function BoardView({ projectId }: Props) {
     undo: board.undo,
     redo: board.redo,
     closeDrawer,
-    // Esc closes the topmost layer: preview, then brief, then the drawer.
-    escape: () => (preview ? setPreview(null) : briefOpen ? setBriefOpen(false) : closeDrawer()),
+    // Esc closes the topmost layer: watch, then brief, then the drawer.
+    escape: () => (watch ? setWatch(null) : briefOpen ? setBriefOpen(false) : closeDrawer()),
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -232,9 +232,6 @@ export function BoardView({ projectId }: Props) {
   };
   const trim = (m: PM, a: number, b: number) => void actions.patchMoment(m.id, { start_sec: a, end_sec: b }, 'Trim moment');
 
-  const openPreview = (list: BoardScene[]) => {
-    setPreview(list.flatMap((s) => s.panels.map((panel) => ({ scene: s, panel, src: panelMedia(panel, momentsById).src }))));
-  };
   const doExport = async () => {
     if (board.cutId === null) return;
     setExporting(true);
@@ -267,7 +264,7 @@ export function BoardView({ projectId }: Props) {
         onUndo={board.undo}
         onRedo={board.redo}
         onBrief={() => setBriefOpen(true)}
-        onPreview={() => openPreview(scenes)}
+        onPreview={() => setWatch({})}
         onExport={() => void doExport()}
         exporting={exporting}
       />
@@ -306,7 +303,7 @@ export function BoardView({ projectId }: Props) {
               {scene.event?.name ?? ''} {'·'} {scene.panels.length} panels {'·'} {fmtClock(sceneLength(scene))}
             </span>
             <div className="flex-1" />
-            <button className={btnGhost} onClick={() => openPreview([scene])}>{'▶'} Scene</button>
+            <button className={btnGhost} onClick={() => setWatch({ sceneId: scene.id })}>{'▶'} Watch scene</button>
           </div>
 
           <PanelStrip
@@ -329,7 +326,7 @@ export function BoardView({ projectId }: Props) {
                 moments={pms}
                 usage={usage}
                 currentSceneIndex={sceneIdx}
-                keysOn={!preview && !briefOpen}
+                keysOn={!watch && !briefOpen}
                 onClose={closeDrawer}
                 onSelect={(id) => setOpen({ kind: 'panel', slot: selPanel.panel.id, preview: id })}
                 onUse={(m) => void useInPanel(selPanel, m)}
@@ -365,7 +362,18 @@ export function BoardView({ projectId }: Props) {
           }}
         />
       )}
-      {preview && <PreviewModal items={preview} onClose={() => setPreview(null)} />}
+      {watch && (
+        <WatchOverlay
+          scenes={scenes}
+          sceneId={watch.sceneId}
+          momentsById={momentsById}
+          onClose={() => setWatch(null)}
+          onSwap={(panelId) => {
+            setWatch(null);
+            openPanel(panelId, undefined, true);
+          }}
+        />
+      )}
 
       <Toast toast={board.toast} onUndo={() => void board.undo()} />
     </div>

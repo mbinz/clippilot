@@ -92,7 +92,7 @@ export function BoardToolbar(p: Props) {
       >
         {'↷'}
       </button>
-      {p.onPreview && <button className={btn} onClick={p.onPreview}>{'▶'} Preview</button>}
+      {p.onPreview && <button className={btn} onClick={p.onPreview}>{'▶'} Watch the cut</button>}
       {p.onExport && (
         <button className={btnPrimary} onClick={p.onExport} disabled={p.exporting}>
           {p.exporting ? 'Exporting…' : 'Export'}
