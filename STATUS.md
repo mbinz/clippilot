@@ -32,7 +32,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [ ] **Lissabon end to end** (replaces Odeceixe, 2026-12-20) — fresh, never-reviewed material: `~/Video/ClipPilot
   Lissabon` (151 clips, 4 events) → brief → draft → board → Resolve; proves the loop on a second project before more
   board work. Count the panel moves the user still makes. Ingested + analysed 2026-12-20: 151 clips, 178 moments, 4 events
-  (Stadt 78, Aquarium 63, Creperie 22, Kirchenumzug 15), 0 errors; look groups: Kirchenumzug is one group of 14. Next: brief
+  (Stadt 78, Aquarium 63, Creperie 22, Kirchenumzug 15), 0 errors; look groups: Kirchenumzug is one group of 14. Brief confirmed + AI
+  draft 2026-12-21: 6 scenes, 37 panels, 2:56, 0 gaps, no weak_opener warnings. Next: user reviews it on the board
 - [x] **Similar moments** SM1 look fingerprints in `analyze` (SigLIP, 0.24 s/moment) + SM2 drawer ranking — done
   2026-11-25; Arrifana (180) + Odeceixe (19) fingerprinted
 - [x] **Similar moments** SM3 look groups everywhere (pool, `slotFor`, draft rule, critic) — done 2026-11-25;
