@@ -60,6 +60,12 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [x] **Story critic on long cuts** — done 2026-12-21: `renderPreview` renders in batches of 12 panels and joins them
   with the concat demuxer (245 panels opened 490 decoders → `pthread_create() failed`). Portugal cut 1 (245 panels,
   900 s) now renders in ~46 s; the file is ~1.4 s longer than the summed length (AAC priming at the batch joins).
+- [x] **Watch: tight strip + seamless cuts** — done 2026-12-21. Strip thumbnails get a fixed 92×52 px box
+  (`stripThumbSize`); `aspect-video h-full` let Safari size them from the poster's 320 px width → big gaps.
+  Cuts are double-buffered: two stacked `<video>`s, the hidden one paused on the next shot's in point, swapped at
+  the out point (`deckStep` in `web/src/board/watch.ts`). Checked in Chromium (cueing + swap, strip 2 px gaps);
+  smoothness in Safari is the user's check. Limit: a jump (strip click / ← →) to a shot that isn't cued still
+  loads + seeks; a not-yet-cued very short shot (< load time) can hold the previous frame briefly
 - [ ] Safari pass of the trimmed board (scene + panel drag by hand, sound/loop sync, portrait clips, Watch) — now due
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded

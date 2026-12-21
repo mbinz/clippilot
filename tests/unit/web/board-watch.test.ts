@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { watchSeq, stepShot, whereLabel } from '../../../web/src/board/watch.js';
+import { watchSeq, stepShot, whereLabel, cueKey, deckStep, stripThumbSize } from '../../../web/src/board/watch.js';
 import type { BoardPanel, BoardScene } from '../../../web/src/board/types.js';
 
 let id = 0;
@@ -67,5 +67,46 @@ describe('whereLabel', () => {
     const scenes = [scene(1, 'Beach day', [filled(), gap(), filled()])];
     const item = watchSeq(scenes)[1];
     expect(whereLabel(item, scenes)).toBe('Beach day · shot 3 of 3');
+  });
+});
+
+describe('cueKey', () => {
+  it('same source + in point + speed = same key; anything else differs', () => {
+    const [x, y] = watchSeq([scene(1, 'S', [filled('p.mp4', 1, 3), filled('p.mp4', 1, 5)])]);
+    expect(cueKey(x)).toBe(cueKey(y));
+    const [z] = watchSeq([scene(1, 'S', [filled('p.mp4', 2, 3)])]);
+    expect(cueKey(z)).not.toBe(cueKey(x));
+    const [w] = watchSeq([scene(1, 'S', [filled('q.mp4', 1, 3)])]);
+    expect(cueKey(w)).not.toBe(cueKey(x));
+  });
+});
+
+describe('deckStep (double-buffered Watch)', () => {
+  it('first shot: loads in place on the active slot, cues the next shot in the other', () => {
+    const s = deckStep({ active: 0, cued: null }, 'A', 'B');
+    expect(s).toEqual({ play: 0, swap: false, cue: 1, cueKey: 'B', recue: true, deck: { active: 0, cued: 'B' } });
+  });
+  it('next shot already cued: swaps to the other slot and cues the one after in the freed slot', () => {
+    const s = deckStep({ active: 0, cued: 'B' }, 'B', 'C');
+    expect(s).toEqual({ play: 1, swap: true, cue: 0, cueKey: 'C', recue: true, deck: { active: 1, cued: 'C' } });
+  });
+  it('jump to a shot that is not cued: loads in place, keeps a still-valid cue', () => {
+    const s = deckStep({ active: 1, cued: 'F' }, 'E', 'F');
+    expect(s).toEqual({ play: 1, swap: false, cue: 0, cueKey: 'F', recue: false, deck: { active: 1, cued: 'F' } });
+  });
+  it('jump elsewhere: loads in place, re-cues the other slot', () => {
+    const s = deckStep({ active: 1, cued: 'F' }, 'X', 'Y');
+    expect(s).toMatchObject({ play: 1, swap: false, cue: 0, cueKey: 'Y', recue: true });
+  });
+  it('last shot: nothing to cue', () => {
+    const s = deckStep({ active: 0, cued: 'Z' }, 'Z', null);
+    expect(s).toEqual({ play: 1, swap: true, cue: 0, cueKey: null, recue: false, deck: { active: 1, cued: null } });
+  });
+});
+
+describe('stripThumbSize', () => {
+  it('fixed 16:9 pixel box (not derived from the poster image, which made Safari space thumbs apart)', () => {
+    expect(stripThumbSize(52)).toEqual({ width: 92, height: 52 });
+    expect(stripThumbSize(38)).toEqual({ width: 68, height: 38 });
   });
 });

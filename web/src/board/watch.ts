@@ -54,3 +54,35 @@ export function whereLabel(item: WatchItem, scenes: BoardScene[]): string {
   const s = scenes[item.sceneIndex];
   return `${s.name} · shot ${item.panelIndex + 1} of ${s.panels.length}`;
 }
+
+/** What a video slot is cued to: same source, in point and speed = the same ready frame. */
+export const cueKey = (item: WatchItem): string => `${item.src}|${item.range.a}|${item.range.speed}`;
+
+export type Slot = 0 | 1;
+/** Two stacked <video>s: `active` is shown, the other is paused on `cued` (the next shot's in point) or nothing. */
+export interface Deck { active: Slot; cued: string | null }
+export interface DeckStepResult {
+  /** Slot that plays the current shot. */
+  play: Slot;
+  /** true: `play` was already cued (seamless cut); false: load + seek `play` in place. */
+  swap: boolean;
+  /** The other slot, which gets the next shot. */
+  cue: Slot;
+  cueKey: string | null;
+  /** The cue slot must be (re)loaded/seeked to `cueKey`. */
+  recue: boolean;
+  deck: Deck;
+}
+
+/** Double buffering for Watch: on moving to `curKey`, play the cued slot if it holds that shot, then cue `nextKey` in the other. */
+export function deckStep(deck: Deck, curKey: string, nextKey: string | null): DeckStepResult {
+  const swap = deck.cued !== null && deck.cued === curKey;
+  const play: Slot = swap ? (deck.active === 0 ? 1 : 0) : deck.active;
+  const cue: Slot = play === 0 ? 1 : 0;
+  // The freed slot after a swap has played past its in point; without a swap the other slot is still where it was cued.
+  const recue = nextKey !== null && (swap || deck.cued !== nextKey);
+  return { play, swap, cue, cueKey: nextKey, recue, deck: { active: play, cued: nextKey } };
+}
+
+/** Strip thumbnail box in px, 16:9. Fixed so it never depends on the poster's natural size (Safari spaced the thumbs apart). */
+export const stripThumbSize = (height: number): { width: number; height: number } => ({ width: Math.round((height * 16) / 9), height });
