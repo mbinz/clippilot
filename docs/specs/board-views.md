@@ -152,6 +152,31 @@ hide controls; Use this, swap-back, ★, 👎, trim, `F`, Show in Finder work; i
 from the event → Use this fills it; panel drag and preview work; every edit is one undo step. Commit message notes
 "UI-only parts not unit-tested".
 
+## BT-A — Alternatives skip the scene's own panels (2026-12-21)
+
+**Why:** Lissabon review: clicking a panel offers moments that already play elsewhere in the same scene — never a real
+alternative there. Today `candidateRow` (`web/src/board/panelview.ts`) keeps them in the AI and similar groups with an
+"in panel N" mark (the event group already drops every used moment).
+
+**Behaviour:** `candidateRow` never offers a moment that is in **another panel of the same scene** (filled panel's
+moment, or any of a CHOOSE panel's candidates), in every group (ai / similar / event). Compute this from
+`scene.panels` directly, not from `usage()` (which keeps one panel per moment). Moments used only in **other scenes**
+stay as today: offered in ai / similar with their `inPanel` mark, not in the event group.
+
+**Tests first** (`tests/unit/web/board-panelview.test.ts`):
+- similar moment used in another panel of the same scene → not offered (rewrite the existing "moments used in other
+  panels ... appear (marked)" test: its panels are all in one scene).
+- similar moment used in a panel of another scene → offered with `inPanel` = that panel (scene index, panel no).
+- CHOOSE candidate that is also a filled moment in another panel of the same scene → not offered; one used only in
+  another scene → offered, marked.
+- a moment that is one of another same-scene CHOOSE panel's candidates → not offered.
+- a moment used in the same scene **and** another scene → not offered.
+- the panel's own moment / own CHOOSE candidates behave as today.
+
+**Done when:** `npm run typecheck && npm run test:all` green; on a scratch copy of `~/Video/ClipPilot Lissabon`
+(`npm run web:build`, `clippilot ui` from the copy): clicking a panel in "Tuk-tuk ride" no longer shows that scene's
+other panels' moments on the right. No server change.
+
 ## BT-S — Subtitles while watching (2026-12-21)
 
 **Why:** first Lissabon review: "I need to see right away whether somebody speaks, and what." The transcript exists
