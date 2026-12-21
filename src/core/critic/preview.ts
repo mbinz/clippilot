@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, rm, mkdir } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -123,18 +123,38 @@ async function labelPng(label: string, file: string): Promise<void> {
 export type FfmpegRunner = (args: string[]) => Promise<void>;
 const runFfmpeg: FfmpegRunner = async (args) => { await exec('ffmpeg', args, { maxBuffer: 64 * 1024 * 1024 }); };
 
+/**
+ * Segments per ffmpeg call. Each segment opens two inputs (source + label), and one call with hundreds of decoders
+ * dies with `pthread_create() failed` — so long cuts are rendered in batches and joined afterwards.
+ */
+const BATCH_SEGMENTS = 12;
+
+/** ffmpeg arguments that join already-encoded batch files (listed in `listFile`) without re-encoding. */
+export function buildJoinArgs(listFile: string, outPath: string): string[] {
+  return ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', '-movflags', '+faststart', outPath];
+}
+
 /** Render the preview of `segs` to `outPath`; returns its duration (sum of played lengths). */
 export async function renderPreview(segs: PreviewSegment[], outPath: string, run: FfmpegRunner = runFfmpeg): Promise<{ path: string; duration_sec: number }> {
   if (segs.length === 0) throw new Error('The cut has no filled panels to preview');
   await mkdir(path.dirname(outPath), { recursive: true });
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'clippilot-preview-'));
   try {
-    const labels = await Promise.all(segs.map(async (s, i) => {
-      const f = path.join(tmp, `l${i}.png`);
-      await labelPng(s.label, f);
-      return f;
-    }));
-    await run(buildPreviewArgs(segs, labels, outPath));
+    const parts: string[] = [];
+    for (let b = 0; b < segs.length; b += BATCH_SEGMENTS) {
+      const batch = segs.slice(b, b + BATCH_SEGMENTS);
+      const labels = await Promise.all(batch.map(async (s, i) => {
+        const f = path.join(tmp, `l${b + i}.png`);
+        await labelPng(s.label, f);
+        return f;
+      }));
+      const part = path.join(tmp, `part${parts.length}.mp4`);
+      await run(buildPreviewArgs(batch, labels, part));
+      parts.push(part);
+    }
+    const list = path.join(tmp, 'parts.txt');
+    await writeFile(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+    await run(buildJoinArgs(list, outPath));
     return { path: outPath, duration_sec: previewDuration(segs) };
   } finally {
     await rm(tmp, { recursive: true, force: true });

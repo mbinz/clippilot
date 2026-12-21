@@ -51,6 +51,17 @@ describe.skipIf(!ready)('critic integration (real ffmpeg)', () => {
     expect(await probe(out, 'stream=codec_name')).toContain('aac');
   }, 120000);
 
+  it('renders a preview longer than one batch and joins the batches to the summed length', async () => {
+    const segs: PreviewSegment[] = Array.from({ length: 14 }, (_, i) => (
+      { label: `S1·P${i + 1}`, file: i % 2 ? silent : withAudio, start: 1, end: 1.5, speed: 1, keepAudio: i % 3 === 0, hasAudio: i % 2 === 0 }));
+    const out = path.join(dir, 'long.mp4');
+    const r = await renderPreview(segs, out);
+    expect(r.duration_sec).toBe(7);
+    expect(await probe(out, 'stream=width,height')).toContain('854,480');
+    expect(Number(await probe(out, 'format=duration'))).toBeGreaterThan(6.5);
+    expect(Number(await probe(out, 'format=duration'))).toBeLessThan(7.6);
+  }, 120000);
+
   it('renders a strip PNG of a range with the real ffmpeg grabber', async () => {
     const out = path.join(dir, 'strip.png');
     const frames = await renderStrip(withAudio, 1, 3, 25, out);

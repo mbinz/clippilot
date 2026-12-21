@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { setup } from '../storyboard/_helpers.js';
 import {
-  atempoChain, buildPreviewGraph, buildPreviewArgs, previewSegments, estimateCost, type PreviewSegment,
+  atempoChain, buildPreviewGraph, buildPreviewArgs, previewSegments, estimateCost, renderPreview, previewDuration, type PreviewSegment,
 } from '../../../../src/core/critic/preview.js';
 
 const seg = (o: Partial<PreviewSegment> = {}): PreviewSegment => ({
@@ -92,5 +95,24 @@ describe('estimateCost [D-11]', () => {
     expect(short.estimate_usd).toBeCloseTo(180000 * 2 / 1e6, 3);
     const longOut = estimateCost({ duration_sec: 1000, prompt_chars: 0, output_tokens: 1_000_000 });
     expect(longOut.estimate_usd).toBeCloseTo(300000 * 4 / 1e6 + 18, 3);
+  });
+});
+
+describe('renderPreview (long cuts)', () => {
+  it('renders a 245-panel cut in batches of bounded inputs, then joins them with the concat demuxer', async () => {
+    const segs = Array.from({ length: 245 }, (_, i) => seg({ label: `S1·P${i + 1}`, start: i, end: i + 2 }));
+    const calls: string[][] = [];
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'clippilot-preview-unit-'));
+    const out = path.join(dir, 'cut-1.mp4');
+    const r = await renderPreview(segs, out, async (args) => { calls.push(args); }).finally(() => rm(dir, { recursive: true, force: true }));
+    const inputs = (a: string[]) => a.filter((x) => x === '-i').length;
+    for (const a of calls) expect(inputs(a)).toBeLessThanOrEqual(30);
+    const join = calls.at(-1)!;
+    expect(join.join(' ')).toMatch(/-f concat -safe 0 -i \S+ -c copy -movflags \+faststart .*cut-1\.mp4$/);
+    const batches = calls.slice(0, -1);
+    // every segment's source is opened exactly once, across all batches
+    expect(batches.flatMap((a) => a.filter((x, i) => a[i - 1] === '-ss'))).toEqual(segs.map((s) => String(s.start)));
+    for (const a of batches) expect(a.join(' ')).toMatch(/-c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -c:a aac -b:a 64k/);
+    expect(r).toEqual({ path: out, duration_sec: previewDuration(segs) });
   });
 });

@@ -57,6 +57,9 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [x] **Board BT6** small drag image (cursor visible), drop a panel on a panel (left / right half), wider drop gaps —
   done 2026-12-21 (1437 tests; drops checked with synthetic events). Feel in Safari = the user's Safari pass
 - [x] **Board BT7** reorder shots by drag in the swap view's strip too — done 2026-12-21 (checked with synthetic drag)
+- [x] **Story critic on long cuts** — done 2026-12-21: `renderPreview` renders in batches of 12 panels and joins them
+  with the concat demuxer (245 panels opened 490 decoders → `pthread_create() failed`). Portugal cut 1 (245 panels,
+  900 s) now renders in ~46 s; the file is ~1.4 s longer than the summed length (AAC priming at the batch joins).
 - [ ] Safari pass of the trimmed board (scene + panel drag by hand, sound/loop sync, portrait clips, Watch) — now due
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded
