@@ -29,8 +29,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   review only. Spec: docs/specs/board-views.md (BT-S). From the first Lissabon review (2026-12-21)
 - [ ] **Board trim** — mockup reviewed 2026-12-21 ("makes sense to build"): BT2 Watch → BT3 Swap view (+ empty slot)
   → BT4 Scene drag, after BT-S — [spec](docs/specs/board-views.md)
-- [ ] **Small fixes** F1 fingerprints on a fresh project · F2 `ui` rebuilds a stale board · F3 typecheck covers `web/` ·
-  AF2 cut-off speech draft warning — [spec](docs/specs/small-fixes.md)
+- [x] **Small fixes** F1 fingerprints on a fresh project · F2 `ui` rebuilds a stale board · F3 typecheck covers `web/` ·
+  AF2 cut-off speech draft warning (+ skill text) — done 2026-12-21 (dbfa36a…7c753e5) — [spec](docs/specs/small-fixes.md)
 - [x] **Agent fixes** AF1 story order — done 2026-12-20: `weak_opener` draft warning + drafting rule on scene order
   (skill); fires on Arrifana's Beach day only — [spec](docs/specs/agent-fixes.md)
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar
@@ -77,12 +77,7 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [ ] **Phone review** — Mac as server via Tailscale
 
 ### Cleanup (any gap)
-- [ ] `clippilot ui` serves `dist/web`, which is only rebuilt by hand (`npm run web:build`) — was a month stale
-  (pre-BT1) on 2026-12-21; build it as part of `ui` or warn when older than `web/src`
-- [ ] **Bug:** `analyze` on a fresh project skips look fingerprints — `needsLook` is decided before the Gemini step
-  creates moments (`src/cli/commands/analyze.ts:113`); workaround: run `analyze` again (no AI calls). Found on Lissabon
 - [ ] Dead S1 motion code
-- [ ] `npm run typecheck` doesn't cover `web/` (BT1 checked it by hand with `tsc -p web/tsconfig.json --noUnusedLocals`)
 - [ ] clippilot skill docs: add `moment add` / `moment describe` (skills live in `~/.claude/skills/`, see L0)
 - [ ] Retire the old clip similarity (SM4) — [spec](docs/specs/similar-moments.md)
 - [ ] Light-jitter ("locked") calibration — deferred by the user; Arrifana counts as all handheld until then
