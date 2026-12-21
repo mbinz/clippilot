@@ -380,6 +380,27 @@ position for `movePanel` (before / after, moving left vs right, on itself or nex
 user's own Safari pass): dragging shows a small still with the cursor visible; a grid panel dropped on another
 panel's left / right half lands before / after it; moments still replace / insert; scene drag unchanged.
 
+## BT7 — Drag in the swap strip like in the grid (2026-12-21)
+
+**Why:** user: "drag and drop should also work in the small view above the side by side comparison." BT5 made the
+strip accept moment drops only; reordering shots there was left out on purpose — the user wants it.
+
+**Behaviour** — the strip's shot thumbnails behave like grid panels (BT1 / BT6), same helpers:
+- Shots are **draggable** (`PANEL_MIME`, BT6 drag image: small still, cursor visible).
+- **Drop a shot on a shot:** left half = before, right half = after (`panelDropIndex`), focus-colour line on that edge,
+  one `movePanel`, one undo step. On itself = nothing. The open shot stays open (it just moves).
+- **Drop a shot on a gap** (the wide BT6 hit areas, also used for moment inserts) = move it there.
+- **Drop a shot on a scene in the scene nav** = move it to the end of that scene (existing nav behaviour); if it was
+  the open shot, the swap view closes back to the grid of the current scene.
+- Moment drops (replace on a shot / insert on a gap) unchanged.
+- No click-vs-drag confusion: a click still opens that shot; a drag needs a few px of movement (browser default).
+
+**Tests first:** reuse `panelDropIndex` / `moveTarget` (already tested); add tests only for new pure logic (e.g. what
+happens to the open shot after a cross-scene move, if that decision lives in a helper).
+
+**Done when:** typecheck + test:all green; on a scratch Lissabon copy: a strip shot dropped on another shot's right
+half moves after it (one undo step, open shot stays open), a gap drop moves it, a moment drop still replaces / inserts.
+
 ## Deferred / not covered
 
 - The other web pages (clips browse, events, similarity) weren't part of this grill — next candidates for the same
