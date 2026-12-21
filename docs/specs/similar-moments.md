@@ -91,3 +91,29 @@ cut-out / split siblings inherit the parent's fingerprint (`insertSibling`); `GE
 clips on the board server's background fingerprint queue (`refreshStaleLooks` in `routes/cuts.ts`). `analyze` still
 redoes stale ones too (SM-4). Missing fingerprints (e.g. a moment made by `createMoment --ai`) still wait for `analyze`
 or the board's own create path.
+
+**SM5 — look similarity as a drafting input (soft rule, 2026-12-21).**
+Why: the user records one setup 3–10 times; all 20 sampled cross-clip pairs at look score 0.87–0.98 were "similar" to
+them. `dup_group` (dHash / wall-clock overlap) grouped 9 of 589 Portugal moments, so the only take rule in drafting
+missed nearly all repeats (Claude's Portugal draft had 17 in-scene pairs ≥ 0.95). Rule chosen by the user: **by default
+one moment per similarity group in a cut; a second only when it shows something new (other action / person / beat);
+never two similar moments back to back in a scene.** Repeats are warnings, never blocked (fast multi-angle montages
+look alike by design).
+- Similarity = the board's "Similar takes": `similarTo` / `LOOK_THRESHOLD` with look groups (stale fingerprints count).
+- `listMoments` rows (`moments list --json`, `GET /projects/:id/moments`) carry `similar_ids` (nearest first) next to
+  `look_group`; the route stops computing its own.
+- `cut apply` warning `similar_repeat` (rules.ts, from the rows' `similar_ids`): per panel whose moment is similar to
+  the moment of an earlier panel of the same scene, one warning naming the nearest earlier similar panel; `back_to_back:
+  true` (and a "back to back" message) when it is the panel right before. `alternatives` = the scene's other moments
+  similar to it, panel order. The same moment twice is not this rule. Never refuses.
+- Critic context: `ContextPanel.similar_in_scene: { panel_id, label, moment_id, adjacent }[]` — other filled panels of
+  the same scene whose moment is similar by look.
+- Skills: clippilot "Rules when drafting" / "Draft warnings" and the cut critic describe the soft rule; look
+  similarity is the signal, not `dup_group`.
+- Tests first: rules (similar in-scene pair → warning on the later panel; adjacent → `back_to_back`; other scene /
+  not similar → none; three members → alternatives); `listMoments` `similar_ids`; critic context `similar_in_scene`.
+- Done when `npm test` + typecheck green and a scratch copy of Portugal shows the warning on a small draft.
+- **Result (2026-12-21):** done. `StoryboardService.lookIndex` gives `listMoments` its `similar_ids` (the `/moments`
+  route reuses them); `similar_repeat` in `rules.ts`; `similar_in_scene` in `critic/context.ts`; both skills updated
+  (`shaky_alternative` text now says `look_group`). Portugal copy: 588 moments, 539 with similar takes; draft [3, 6, 7]
+  → one `similar_repeat` (panel 3 ~ panel 1, not back to back); [3, 2, 7, 8] → two `back_to_back` warnings.

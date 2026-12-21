@@ -112,6 +112,8 @@ describe('board selection file + context', () => {
       setLook(t.db, ms, (id) => (id === ms[0] ? 0 : id === ms[1] ? 0.4 : 0.8));
       const rows = t.svc.listMoments(t.projectId);
       expect(rows.map((r) => r.look_group)).toEqual([ms[0], ms[0], ms[0]]);
+      expect(rows.map((r) => r.similar_ids)).toEqual(ms.map((id) => t.svc.similarIds(t.projectId).get(id)));
+      expect(rows[0]!.similar_ids).toEqual([ms[1], ms[2]]);
       expect(t.svc.alternatives(ms[0])).toEqual([ms[1], ms[2]]);
       expect(t.svc.similarIds(t.projectId).get(ms[2])).toEqual([ms[1], ms[0]]);
     });

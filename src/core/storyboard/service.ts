@@ -119,6 +119,8 @@ export interface MomentRow {
   dup_group: number | null;
   /** Look group (SM-7): id of the moment's average-linkage group in its event; null = alone / no fresh fingerprint. */
   look_group: number | null;
+  /** Similar moments by look (SM2/SM5, same as the board's "Similar takes"), nearest first; [] = none / no fingerprint. */
+  similar_ids: number[];
   status: string;
   description: string;
   /** Spoken words inside the range (null = clip not transcribed) and which boundary cuts a sentence. */
@@ -295,9 +297,14 @@ export class StoryboardService {
 
   /** Per moment of the project: ids of its similar moments (same event, by look), nearest first (SM2). */
   similarIds(projectId: number): Map<number, number[]> {
+    return this.lookIndex(projectId).similar;
+  }
+
+  /** Look groups and similar ids of a project's moments, from one fingerprint read. */
+  private lookIndex(projectId: number): { groups: Map<number, number | null>; similar: Map<number, number[]> } {
     const ms = this.lookMoments(projectId);
     const groups = lookGroups(ms);
-    return new Map(ms.map((m) => [m.id, similarTo(m, ms, groups).similar]));
+    return { groups, similar: new Map(ms.map((m) => [m.id, similarTo(m, ms, groups).similar])) };
   }
 
   /** Similar moments of one moment (see `similarIds`); a moment without a fingerprint has none. */
@@ -782,7 +789,7 @@ export class StoryboardService {
     `).all(...params) as (HighlightRecord & { event_id: number | null })[];
     const transcripts = new Map<number, { segments: TranscriptSegment[]; words: TranscriptWord[] } | null>();
     const motions: MotionCache = new Map();
-    const groups = lookGroups(this.lookMoments(projectId));
+    const { groups, similar } = this.lookIndex(projectId);
     return rows.map((h) => ({
       ...this.speechOf(h, transcripts),
       ...this.motionOf(h, motions),
@@ -790,7 +797,7 @@ export class StoryboardService {
       speed: h.speed, ai_start_sec: h.ai_start_sec, ai_end_sec: h.ai_end_sec,
       tier: h.user_tier ?? h.tier, ai_tier: h.tier, user_tier: h.user_tier, seen: h.seen_at !== null, shot: h.shot, role: h.role, issues: JSON.parse(h.issues || '[]') as string[],
       slowmo: h.slowmo, suggested_speed: h.suggested_speed, audio_keep: Boolean(h.audio_keep),
-      audio_type: h.audio_type, dup_group: h.dup_group, look_group: groups.get(h.id) ?? null, status: h.status, description: h.description,
+      audio_type: h.audio_type, dup_group: h.dup_group, look_group: groups.get(h.id) ?? null, similar_ids: similar.get(h.id) ?? [], status: h.status, description: h.description,
     }));
   }
 

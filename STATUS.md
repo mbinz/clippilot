@@ -37,6 +37,11 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   refreshed (SM-5 revised), cut-out/split siblings inherit it, the board server refreshes stale ones in the background
   on `GET /moments` — [spec](docs/specs/similar-moments.md). Deferred: missing fingerprints of AI-created moments still
   wait for `analyze`
+- [x] **Similar takes in drafting** SM5 — done 2026-12-21: soft rule (one take per look group, a second only if it
+  shows something new, never back to back); `cut apply` warning `similar_repeat` (+ `back_to_back`), `similar_ids` on
+  `moments list --json`, `similar_in_scene` in critic context, clippilot + cut-critic skills say look similarity, not
+  `dup_group`, is the signal. Checked on a Portugal copy (539 of 588 moments have similar takes); 1450 tests —
+  [spec](docs/specs/similar-moments.md). The user's Portugal cut is cleaned up separately
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar
   group; re-draft untouched panels on request — grill/spec per item
 - [ ] **Lissabon end to end** (replaces Odeceixe, 2026-12-20) — fresh, never-reviewed material: `~/Video/ClipPilot

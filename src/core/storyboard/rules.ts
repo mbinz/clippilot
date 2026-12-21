@@ -7,6 +7,8 @@ export interface RuleMoment {
   status: string;
   /** Look group (SM-7); null = alone or no fingerprint. */
   look_group: number | null;
+  /** Similar moments by look (SM5, the board's "Similar takes"); absent = unknown. */
+  similar_ids?: number[];
   tier: string;
   user_tier: string | null;
   role: string | null;
@@ -28,7 +30,7 @@ export interface RuleMoment {
   shakes: { confidence: string }[] | null;
 }
 
-export type DraftWarningType = 'shaky_alternative' | 'shaky_kept' | 'too_long' | 'weak_opener' | 'speech_cut';
+export type DraftWarningType = 'shaky_alternative' | 'shaky_kept' | 'too_long' | 'weak_opener' | 'speech_cut' | 'similar_repeat';
 
 export interface DraftWarning {
   /** 1-based scene and panel number in the draft. */
@@ -36,8 +38,13 @@ export interface DraftWarning {
   moment_id: number;
   type: DraftWarningType;
   message: string;
-  /** Calmer moments of the same look group (`shaky_alternative`); establishing moments of the event (`weak_opener`). */
+  /**
+   * Calmer moments of the same look group (`shaky_alternative`); establishing moments of the event (`weak_opener`);
+   * the scene's other moments similar by look, panel order (`similar_repeat`).
+   */
   alternatives?: number[];
+  /** `similar_repeat`: the similar panel is the one right before (the stronger case). */
+  back_to_back?: boolean;
 }
 
 /** A moment longer than this (played) is too long ... */
@@ -99,6 +106,7 @@ export function draftWarnings(draft: Draft, moments: RuleMoment[], brief: Brief 
       add('too_long', `Moment ${m.id} plays ${Math.round(played * 10) / 10} s (limit ${limit} s${exempt ? '' : `; ${MAX_PLAYED_SEC_ACTION} s with speech or action`})`);
     }
   }));
+  warnings.push(...similarRepeats(draft, byId));
   draft.scenes.forEach((scene, si) => {
     const first = scene.panels[0];
     const opener = first?.moment_id === undefined ? undefined : byId.get(first.moment_id);
@@ -119,6 +127,36 @@ export function draftWarnings(draft: Draft, moments: RuleMoment[], brief: Brief 
     warnings.push({
       panel: { scene: si + 1, panel: 1 }, moment_id: opener.id, type: 'weak_opener', alternatives,
       message: `Scene ${si + 1} opens with a ${what} shot (moment ${opener.id}); the event has establishing shots ${alternatives.join(', ')} — open with one (it may be from any time of day) or keep it on purpose`,
+    });
+  });
+  return warnings;
+}
+
+/**
+ * Soft take rule (SM5): within a scene, a panel whose moment looks like an earlier panel's moment (similar ids, either
+ * direction) gets one `similar_repeat` warning naming the nearest earlier one; `back_to_back` when that is the panel
+ * right before. The same moment twice is not this rule. Never refuses: a second take may show something new.
+ */
+function similarRepeats(draft: Draft, byId: Map<number, RuleMoment>): DraftWarning[] {
+  const warnings: DraftWarning[] = [];
+  const alike = (a: number, b: number): boolean => a !== b
+    && (!!byId.get(a)?.similar_ids?.includes(b) || !!byId.get(b)?.similar_ids?.includes(a));
+  draft.scenes.forEach((scene, si) => {
+    const ids = scene.panels.map((p) => (p.moment_id !== undefined && byId.has(p.moment_id) ? p.moment_id : null));
+    ids.forEach((id, pi) => {
+      if (id === null) return;
+      let prev = -1;
+      for (let j = pi - 1; j >= 0; j--) if (ids[j] !== null && alike(id, ids[j]!)) { prev = j; break; }
+      if (prev < 0) return;
+      const other = ids[prev]!;
+      const backToBack = prev === pi - 1;
+      const alternatives = [...new Set(ids.filter((o, k): o is number => k !== pi && o !== null && alike(id, o)))];
+      warnings.push({
+        panel: { scene: si + 1, panel: pi + 1 }, moment_id: id, type: 'similar_repeat', back_to_back: backToBack, alternatives,
+        message: backToBack
+          ? `Scene ${si + 1}: panel ${pi + 1} (moment ${id}) and panel ${prev + 1} (moment ${other}) are similar takes back to back — drop one or move them apart`
+          : `Scene ${si + 1}: panel ${pi + 1} (moment ${id}) looks like panel ${prev + 1} (moment ${other}) — similar takes; keep one unless this shows something new (other action / person / beat)`,
+      });
     });
   });
   return warnings;

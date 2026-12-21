@@ -80,6 +80,8 @@ export interface ContextPanel {
   source: PanelNode['source'];
   moment: ContextMoment | null;
   candidates: { id: number; clip_id: number; start_sec: number; end_sec: number; tier: string; description: string }[];
+  /** Other filled panels of the same scene whose moment is similar by look (SM5); `adjacent` = right before/after. */
+  similar_in_scene: { panel_id: number; label: string; moment_id: number; adjacent: boolean }[];
   /** True when the panel is the user's: placed by them, or its moment is protected. */
   protected: boolean;
   protected_reasons: string[];
@@ -154,6 +156,15 @@ export async function buildContext(
     });
   };
 
+  const alike = (a: number, b: number): boolean => a !== b
+    && (!!pool.get(a)?.similar_ids.includes(b) || !!pool.get(b)?.similar_ids.includes(a));
+  const similarInScene = (scenePanels: PanelNode[], pi: number): ContextPanel['similar_in_scene'] => {
+    const own = scenePanels[pi]!.moment!.id;
+    return scenePanels.flatMap((o, k) => (k !== pi && o.state === 'filled' && o.moment && alike(own, o.moment.id)
+      ? [{ panel_id: o.id, label: labels.get(o.id) ?? '', moment_id: o.moment.id, adjacent: Math.abs(k - pi) === 1 }]
+      : []));
+  };
+
   const panels: ContextPanel[] = [];
   for (const [si, scene] of tree.scenes.entries()) {
     for (const [pi, p] of scene.panels.entries()) {
@@ -183,6 +194,7 @@ export async function buildContext(
         candidates: p.candidates.map((c) => ({
           id: c.id, clip_id: c.clip_id, start_sec: c.start_sec, end_sec: c.end_sec, tier: c.user_tier ?? c.tier, description: c.description,
         })),
+        similar_in_scene: m ? similarInScene(scene.panels, pi) : [],
         protected: userPanel || reasons.length > 0,
         protected_reasons: userPanel ? ['panel placed by user', ...reasons] : reasons,
         prev_panel_id: flat[i - 1]?.id ?? null, next_panel_id: flat[i + 1]?.id ?? null,

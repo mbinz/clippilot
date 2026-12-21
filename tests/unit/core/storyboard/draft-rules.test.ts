@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { setup } from './_helpers.js';
+import { setup, setLook } from './_helpers.js';
 import { draftWarnings, type RuleMoment } from '../../../../src/core/storyboard/rules.js';
 import { DraftValidationError, type Draft } from '../../../../src/core/storyboard/schema.js';
 import { HighlightRepository } from '../../../../src/db/repositories/highlight.repository.js';
@@ -172,6 +172,43 @@ describe('draftWarnings - weak opener', () => {
   });
 });
 
+describe('draftWarnings - similar repeat (SM5)', () => {
+  const scenes = (...ss: number[][]): Draft => ({ scenes: ss.map((ids, k) => ({ name: `S${k}`, panels: ids.map((id, i) => ({ intent: `p${i}`, moment_id: id })) })) });
+  // 1~2~3 similar by look (symmetric), 4 different
+  const ms = [mo(1, { similar_ids: [2, 3] }), mo(2, { similar_ids: [1, 3] }), mo(3, { similar_ids: [1, 2] }), mo(4, { similar_ids: [] })];
+  const rep = (w: ReturnType<typeof draftWarnings>) => w.filter((x) => x.type === 'similar_repeat');
+
+  it('two similar moments in one scene, apart: one warning on the later panel naming both panels, not back to back', () => {
+    const w = rep(draftWarnings(scenes([1, 4, 2]), ms, null));
+    expect(w).toEqual([expect.objectContaining({ panel: { scene: 1, panel: 3 }, moment_id: 2, type: 'similar_repeat', back_to_back: false, alternatives: [1] })]);
+    expect(w[0]!.message).toMatch(/panel 3 \(moment 2\).*panel 1 \(moment 1\)/);
+    expect(w[0]!.message).not.toMatch(/back to back/);
+  });
+
+  it('adjacent similar moments are flagged stronger (back_to_back, message says so)', () => {
+    const w = rep(draftWarnings(scenes([4, 1, 2]), ms, null));
+    expect(w).toEqual([expect.objectContaining({ panel: { scene: 1, panel: 3 }, moment_id: 2, back_to_back: true })]);
+    expect(w[0]!.message).toMatch(/back to back/i);
+  });
+
+  it('three members: each later one warns once, naming the nearest earlier similar panel; alternatives = the scene\'s other similar moments', () => {
+    const w = rep(draftWarnings(scenes([1, 4, 2, 3]), ms, null));
+    expect(w.map((x) => [x.panel.panel, x.back_to_back, x.alternatives])).toEqual([[3, false, [1, 3]], [4, true, [1, 2]]]);
+    expect(w[1]!.message).toMatch(/panel 4 \(moment 3\).*panel 3 \(moment 2\)/);
+  });
+
+  it('none across scenes, none for unrelated moments, none without similar_ids, none for the same moment twice', () => {
+    expect(rep(draftWarnings(scenes([1], [2]), ms, null))).toEqual([]);
+    expect(rep(draftWarnings(scenes([1, 4]), ms, null))).toEqual([]);
+    expect(rep(draftWarnings(scenes([1, 2]), [mo(1), mo(2)], null))).toEqual([]);
+    expect(rep(draftWarnings(scenes([1, 1]), ms, null))).toEqual([]);
+  });
+
+  it('one-sided similarity still counts (the earlier moment lists the later one only)', () => {
+    expect(rep(draftWarnings(scenes([1, 2]), [mo(1, { similar_ids: [2] }), mo(2, { similar_ids: [] })], null))).toHaveLength(1);
+  });
+});
+
 describe('applyDraft warnings', () => {
   let t: ReturnType<typeof setup>;
   let cutId: number;
@@ -202,6 +239,14 @@ describe('applyDraft warnings', () => {
     const res = t.svc.applyDraft(cutId, { scenes: [{ name: 'Mine', panels: [{ intent: 'a', moment_id: m[0] }] }] }, { mode: 'replace' });
     expect(res.panels).toBe(2);
     expect(res.warnings).toEqual([]);
+  });
+
+  it('similar_repeat from look fingerprints (stale ones count); the draft still applies', () => {
+    setLook(t.db, m, (id) => (id === m[2] ? 1.5 : 0));
+    t.db.prepare('UPDATE highlights SET end_sec = 4 WHERE id = ?').run(m[0]); // stale fingerprint
+    const res = t.svc.applyDraft(cutId, { scenes: [{ name: 'S', panels: [{ intent: 'a', moment_id: m[0] }, { intent: 'b', moment_id: m[1], start_sec: 10, end_sec: 14 }] }] }, { mode: 'replace' });
+    expect(res.warnings).toEqual([expect.objectContaining({ panel: { scene: 1, panel: 2 }, moment_id: m[1], type: 'similar_repeat', back_to_back: true })]);
+    expect(t.svc.getCut(cutId)!.totals.panels).toBe(2);
   });
 
   it('judges the moment as applied: a trimmed range is the length', () => {

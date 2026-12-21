@@ -189,6 +189,26 @@ describe('buildContext: richer moments', () => {
     expect(alts.find((a) => a.id === f.b1)!.high_shakes).toBe(2);
   });
 
+  it('similar_in_scene (SM5): other filled panels of the same scene whose moment is similar by look, adjacent marked', async () => {
+    const f = fixture();
+    const beach = f.svc.getCut(f.cut.id)!.scenes[0]!.id;
+    const [a3, a4] = f.addMoments(f.clipA.id, [{ start_sec: 20, end_sec: 22 }, { start_sec: 24, end_sec: 26 }]);
+    const pa2 = f.svc.addPanel(beach, { intent: 'b', momentId: a3!, source: 'ai' });
+    const pa3 = f.svc.addPanel(beach, { intent: 'c', momentId: a4!, source: 'ai' });
+    setLook(f.db, [f.a1, a3!, a4!, f.b1], (id) => (id === a3 ? 1.5 : 0)); // a1 ~ a4 ~ b1, a3 different
+    const town = f.svc.getCut(f.cut.id)!.scenes[1]!.id;
+    f.svc.addPanel(town, { intent: 'elsewhere', momentId: f.b1, source: 'ai' }); // similar but other scene
+    const ctx = await ctxOf(f);
+    const byId = (id: number) => ctx.panels.find((x) => x.panel_id === id)!;
+    expect(byId(f.p1.id).similar_in_scene).toEqual([{ panel_id: pa3.id, label: 'S1·P3', moment_id: a4, adjacent: false }]);
+    expect(byId(pa3.id).similar_in_scene).toEqual([{ panel_id: f.p1.id, label: 'S1·P1', moment_id: f.a1, adjacent: false }]);
+    expect(byId(pa2.id).similar_in_scene).toEqual([]);
+    expect(byId(f.p2.id).similar_in_scene).toEqual([]);
+    f.svc.movePanel(pa3.id, beach, 1);
+    const ctx2 = await ctxOf(f);
+    expect(ctx2.panels.find((x) => x.panel_id === f.p1.id)!.similar_in_scene).toEqual([{ panel_id: pa3.id, label: 'S1·P2', moment_id: a4, adjacent: true }]);
+  });
+
   it('notes in the strip when a regular frame was dropped near the last frame', async () => {
     const f = fixture();
     const p = f.svc.addPanel(f.svc.getCut(f.cut.id)!.scenes[0]!.id, { intent: 'short', momentId: f.b1, source: 'ai' });
