@@ -134,7 +134,7 @@ export function DrawerPlayer({ src, a, b, rate, duration, fps, hint, videoRef, s
           <span className="absolute right-2 top-2 rounded-[5px] bg-black/80 px-[7px] py-px text-[11px]">{'\u{1F422}'} {Math.round(rate * 100)} %</span>
         )}
       </div>
-      <div className={`mt-2 flex items-center gap-2.5 tabular-nums ${box ? 'mx-auto' : ''}`} style={box ? { width: box.w } : undefined}>
+      <div className={`mt-1.5 flex items-center gap-2.5 tabular-nums ${box ? 'mx-auto' : ''}`} style={box ? { width: box.w } : undefined}>
         <button
           className={btnIcon}
           onClick={() => {

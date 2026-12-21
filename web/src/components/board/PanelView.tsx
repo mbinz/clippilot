@@ -241,9 +241,9 @@ export function PanelView(p: PanelViewProps) {
     <section
       className={fs
         ? 'fixed inset-0 z-50 flex flex-col overflow-hidden bg-black p-3'
-        : 'my-1 flex w-full flex-col rounded-xl border border-bd-line2 bg-bd-s1 p-3.5 min-[901px]:my-0 min-[901px]:min-h-0 min-[901px]:flex-1 max-[900px]:fixed max-[900px]:inset-0 max-[900px]:z-[15] max-[900px]:my-0 max-[900px]:overflow-auto max-[900px]:rounded-none'}
+        : 'my-1 flex w-full flex-col rounded-xl border border-bd-line2 bg-bd-s1 p-3 min-[901px]:my-0 min-[901px]:min-h-0 min-[901px]:flex-1 max-[900px]:fixed max-[900px]:inset-0 max-[900px]:z-[15] max-[900px]:my-0 max-[900px]:overflow-auto max-[900px]:rounded-none'}
     >
-      <div className={`flex flex-none flex-wrap items-center gap-2 ${fs ? 'h-10' : 'mb-2.5'}`}>
+      <div className={`flex flex-none flex-wrap items-center gap-2 ${fs ? 'h-10' : 'mb-2'}`}>
         <span className="text-[10.5px] font-semibold uppercase tracking-[.08em] text-bd-muted">
           Panel {index + 1} of {scene.panels.length} {'·'} {scene.name}
         </span>
@@ -287,7 +287,7 @@ export function PanelView(p: PanelViewProps) {
           style={colStyle('left')}
           className={`flex min-h-0 min-w-0 flex-col ${fs ? 'flex-none' : `rounded-[10px] border-2 p-2 ${dropOver ? 'border-solid border-bd-focus' : tone}`}`}
         >
-          <div className={`mb-1.5 flex flex-none items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
+          <div className={`flex flex-none items-center gap-2 ${fs ? 'mb-1.5 h-[26px]' : 'mb-1 h-7'}`}>
             {panel.state === 'filled' && (panel.source === 'user' ? <span className={tagMine}>{'✓'} YOURS</span> : <span className={tagAi}>AI</span>)}
             {undecided && <span className={tagAi}>AI default {'·'} not decided</span>}
             {panel.state === 'gap' && <span className={kbd}>empty panel</span>}
@@ -316,10 +316,10 @@ export function PanelView(p: PanelViewProps) {
               />
               {fs ? null : (
                 <>
-                  <p className="mb-0 mt-2 line-clamp-1 flex-none text-[12.5px] text-[#cfd3db]" title={left.description}>
+                  <p className="mb-0 mt-1 line-clamp-1 flex-none text-[12.5px] text-[#cfd3db]" title={left.description}>
                     {left.description}
                   </p>
-                  <div className="mt-2 flex-none"><MomentTools m={left} p={p} withDelete /></div>
+                  <div className="mt-1.5 flex-none"><MomentTools m={left} p={p} withDelete /></div>
                 </>
               )}
             </>
@@ -336,7 +336,7 @@ export function PanelView(p: PanelViewProps) {
           style={colStyle('right')}
           className={`flex min-h-0 min-w-0 flex-col ${fs ? 'flex-none' : 'rounded-[10px] border-2 border-solid border-bd-line p-2'}`}
         >
-          <div className={`mb-1.5 flex flex-none items-center gap-2 ${fs ? 'h-[26px]' : ''}`}>
+          <div className={`flex flex-none items-center gap-2 ${fs ? 'mb-1.5 h-[26px]' : 'mb-1 h-7'}`}>
             <span className={kbd}>
               {right ? `Candidate${rightIndex >= 0 ? ` ${rightIndex + 1} of ${flat.length}` : ''}` : 'No candidate'}
               {right && p.usage[right.id] ? ` · in panel ${p.usage[right.id].panelNo}` : ''}
@@ -375,11 +375,11 @@ export function PanelView(p: PanelViewProps) {
               </div>
               {fs ? null : (
                 <>
-                  <p className="mb-0 mt-2 line-clamp-1 flex-none text-[12.5px] text-[#cfd3db]" title={right.description}>
+                  <p className="mb-0 mt-1 line-clamp-1 flex-none text-[12.5px] text-[#cfd3db]" title={right.description}>
                     {right.description}{' '}
                     <span className={kbd}>{kindLabel(right)}</span>
                   </p>
-                  <div className="mt-2 flex-none"><MomentTools m={right} p={p} /></div>
+                  <div className="mt-1.5 flex-none"><MomentTools m={right} p={p} /></div>
                 </>
               )}
             </>
@@ -390,8 +390,8 @@ export function PanelView(p: PanelViewProps) {
       </div>
 
       {/* grouped candidates (hidden in full screen) */}
-      {!fs && <div className="mt-3 flex-none border-t border-bd-line pt-2.5">
-        <div className="mb-2 flex items-center gap-2">
+      {!fs && <div className="mt-2 flex-none border-t border-bd-line pt-2">
+        <div className="mb-1 flex items-center gap-2">
           <b className="text-[11px] font-semibold uppercase tracking-[.07em] text-bd-muted">Candidates</b>
           <span className={kbd}>{flat.length} {'·'} {'←'} {'→'} step, Enter use, Tab next shot, Esc board, C subtitles</span>
         </div>
