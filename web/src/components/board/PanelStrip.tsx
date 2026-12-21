@@ -1,10 +1,9 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { BoardMoment, BoardPanel } from '../../board/types';
 import { fmtSec, panelLength, panelRange } from '../../board/logic';
 import { VideoThumb } from './VideoThumb';
 import { panelMedia } from './media';
 import { PANEL_MIME, dragKind, moveTarget } from '../../board/grid';
-import { rowEnd } from '../../board/panelview';
 
 interface Props {
   panels: BoardPanel[];
@@ -19,46 +18,17 @@ interface Props {
   onInsertMoment: (momentId: number, position: number) => void;
   /** A panel was dropped on insert slot `position` of this scene (already corrected for its own removal). */
   onMovePanel: (panelId: number, position: number) => void;
-  /** The panel view of the selected panel: shown full width right after the last panel of that panel's row. */
-  view?: ReactNode;
 }
 
-export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, onDropMoment, onInsertMoment, onMovePanel, view }: Props) {
+export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, onDropMoment, onInsertMoment, onMovePanel }: Props) {
   const [drop, setDrop] = useState<number | 'add' | `slot${number}` | null>(null);
   /** Something is being dragged anywhere on the page: slots show their "＋". */
   const [dragging, setDragging] = useState<ReturnType<typeof dragKind>>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const unitRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const unitCount = panels.length;
-  /** Units per row of the wrapping grid (measured: units that share the first one's offsetTop). */
-  const [perRow, setPerRow] = useState(Math.max(1, unitCount));
-
-  useLayoutEffect(() => {
-    const measure = () => {
-      const els = unitRefs.current.slice(0, unitCount);
-      if (!els[0]) return;
-      const top = els[0].offsetTop;
-      let n = 0;
-      for (const el of els) {
-        if (el && Math.abs(el.offsetTop - top) < 2) n++;
-        else break;
-      }
-      setPerRow(Math.max(1, n));
-    };
-    measure();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    if (ro && boxRef.current) ro.observe(boxRef.current);
-    return () => ro?.disconnect();
-  }, [unitCount]);
-
-  // Bring the selected panel's row (and the view under it) to the top: also after "N to choose" jumps to another panel.
+  // Bring the selected panel's row to the top: also after "N to choose" jumps to another panel.
   useEffect(() => {
     selectedRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, [selectedId]);
-  // the view hangs under the last panel of the selected panel's row
-  const selIndex = view ? panels.findIndex((p) => p.id === selectedId) : -1;
-  const viewAfterFlat = selIndex >= 0 ? rowEnd(selIndex, perRow, unitCount) : -1;
 
   useEffect(() => {
     const start = (e: DragEvent) => setDragging(dragKind(e.dataTransfer?.types ?? []));
@@ -127,7 +97,7 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
   );
 
   return (
-    <div ref={boxRef} className="flex flex-wrap items-stretch gap-y-3.5 px-1 pb-3.5 pt-1">
+    <div className="flex flex-wrap items-stretch gap-y-3.5 px-1 pb-3.5 pt-1">
       {panels.map((p, i) => {
         const r = panelRange(p);
         const { poster, src } = panelMedia(p, momentsById);
@@ -138,7 +108,7 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
         const sel = p.id === selectedId;
         return (
           <Fragment key={p.id}>
-          <div ref={(el) => { unitRefs.current[i] = el; }} className="flex flex-none items-stretch">
+          <div className="flex flex-none items-stretch">
           {slot(i)}
           <div
             ref={p.id === selectedId ? selectedRef : undefined}
@@ -188,7 +158,6 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
             <div className="mt-1.5 truncate text-xs text-bd-muted group-hover:text-bd-text">{p.intent}</div>
           </div>
           </div>
-          {i === viewAfterFlat && <div className="w-full flex-none">{view}</div>}
           </Fragment>
         );
       })}

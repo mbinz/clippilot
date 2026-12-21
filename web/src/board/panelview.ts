@@ -1,4 +1,4 @@
-// Pure logic of the panel view (BE2): candidate row, row end, swap, panel navigation. No React, no DOM.
+// Pure logic of the swap view (BE2, BT3): grouped candidates, swap, shot navigation. No React, no DOM.
 // Tested in tests/unit/web/board-panelview.test.ts.
 import {
   isHero, isOut, panelMomentId, recTime, usage,
@@ -173,12 +173,6 @@ export function flatOrder(g: CandidateGroups, open: { more?: boolean; hidden?: b
   if (g.more && (open.more || g.moreOpen)) out.push(...g.more.items.map((c) => c.id));
   if (g.hidden && open.hidden) out.push(...g.hidden.items.map((c) => c.id));
   return out;
-}
-
-/** Index of the last panel of the row `panelIndex` sits in (the panel view goes right after it); the last row may be short. */
-export function rowEnd(panelIndex: number, perRow: number, count: number): number {
-  const n = Math.max(1, perRow);
-  return Math.min((Math.floor(panelIndex / n) + 1) * n, count) - 1;
 }
 
 /** Right-hand candidate after "use this": the moment that was in the panel (swap back = one more use), else the first of the new row. */

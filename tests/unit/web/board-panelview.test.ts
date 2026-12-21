@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { candidateGroups, flatOrder, rowEnd, afterUse, nextPanel, type PVTree, type CandidateGroups } from '../../../web/src/board/panelview.js';
+import { candidateGroups, flatOrder, afterUse, nextPanel, type PVTree, type CandidateGroups } from '../../../web/src/board/panelview.js';
 import type { PoolMoment, PoolPanel } from '../../../web/src/board/pool.js';
 
 const T0 = 1_700_000_000;
@@ -168,21 +168,6 @@ describe('candidateGroups', () => {
   it('unknown candidate ids are skipped', () => {
     const p = choose(1, [20, 99, 21]);
     expect(items(candidateGroups(p, tree([p]), [mo(20), mo(21)]), 'ai')).toEqual([21]);
-  });
-});
-
-describe('rowEnd (index of the last panel of the row, where the view is inserted)', () => {
-  it('full rows', () => {
-    expect(rowEnd(0, 4, 10)).toBe(3);
-    expect(rowEnd(3, 4, 10)).toBe(3);
-    expect(rowEnd(4, 4, 10)).toBe(7);
-  });
-  it('last row is shorter', () => {
-    expect(rowEnd(8, 4, 10)).toBe(9);
-    expect(rowEnd(9, 4, 10)).toBe(9);
-  });
-  it('degenerate perRow behaves like 1 per row', () => {
-    expect(rowEnd(2, 0, 5)).toBe(2);
   });
 });
 
