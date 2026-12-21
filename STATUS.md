@@ -27,8 +27,10 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   Done 2026-12-21 (acc53de): on the Lissabon cut 24 same-scene offers → 0; 1397 tests
 - [ ] **Board subtitles (BT-S)** — spoken sentence under the playing video, "…" where a panel cuts it, `C` toggles;
   review only. Spec: docs/specs/board-views.md (BT-S). From the first Lissabon review (2026-12-21)
-- [ ] **Board trim** next: **mockup ready for review** (`mockups/board-trim.html`: watch / swap / reorder on the real
-  Arrifana cut), then slices — [spec](docs/specs/board-views.md#bt1--removal-slice-first-before-anything-new)
+- [ ] **Board trim** — mockup reviewed 2026-12-21 ("makes sense to build"): BT2 Watch → BT3 Swap view (+ empty slot)
+  → BT4 Scene drag, after BT-S — [spec](docs/specs/board-views.md)
+- [ ] **Small fixes** F1 fingerprints on a fresh project · F2 `ui` rebuilds a stale board · F3 typecheck covers `web/` ·
+  AF2 cut-off speech draft warning — [spec](docs/specs/small-fixes.md)
 - [x] **Agent fixes** AF1 story order — done 2026-12-20: `weak_opener` draft warning + drafting rule on scene order
   (skill); fires on Arrifana's Beach day only — [spec](docs/specs/agent-fixes.md)
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar

@@ -224,6 +224,94 @@ in the panel view (both sides when both have speech) and in ▶ Preview; a sente
 "…"; `C` hides / shows on all players and survives a reload; grid hover stays text-free; no console errors. Commit
 message notes "UI-only parts not unit-tested".
 
+## Build order after the mockup review (2026-12-21)
+
+User reviewed `mockups/board-trim.html` after the first Lissabon board session: "it makes sense to build this".
+Slices, in order, one branch each (they touch the same components — never in parallel): **BT-S** (above) → **BT2
+Watch** → **BT3 Swap view** → **BT4 Scene drag**. Every slice: tests first on pure helpers in `web/src/board/`,
+`npm run typecheck && npm run test:all` green, browser check on a **scratch copy** of `~/Video/ClipPilot Lissabon`,
+commit message notes "UI-only parts not unit-tested". The mockup is the visual reference; where it and this text
+differ, this text wins.
+
+## BT2 — Watch
+
+**Why:** *watch* is the main review mode; today it's a small preview modal.
+
+**Behaviour**
+- A full-screen **Watch** overlay replaces `PreviewModal` (delete it once nothing uses it). Entry points: toolbar
+  "▶ Preview" becomes **"▶ Watch the cut"** (from the first shot); the scene header's "▶ Scene" becomes **"▶ Watch
+  scene"** (that scene only, from its first shot).
+- Layout (dark, fills the window): top bar — "Whole cut" or the scene name, "<scene> · shot i of n", key hints, ✕;
+  stage — the video as large as fits (`object-contain`), the scene-title caption on every scene change (as today),
+  BT-S subtitles; **filmstrip** under the stage — one thumbnail per played shot, a thin separator between scenes, the
+  current shot highlighted and kept scrolled into view, click = jump there; bottom row — play / pause, the moment's
+  description (dim), **"Swap this shot"** button.
+- Playback as `PreviewModal` today: each shot plays its moment range at its speed, advances on the last frame
+  (`useFrameWatch`), a CHOOSE panel plays its first candidate, gaps / panels without proxy are skipped. Sound on
+  (Safari fallback to muted as today). At the end: stop on the last frame, top bar says "End".
+- Keys: `Space` pause / play · `←` / `→` previous / next shot (clamped) · `S` closes Watch and opens the swap view
+  (BT3; until BT3 lands: the panel view) of the current shot · `Esc` closes. `⌘Z` is not handled inside Watch.
+
+**Tests first** — move the sequence logic out of `PreviewModal` into `web/src/board/watch.ts`
+(`tests/unit/web/board-watch.test.ts`): `watchSeq(scenes, sceneId?)` → items `{sceneIndex, panelIndex, panelId,
+range, firstOfScene}` (whole cut vs one scene; gaps and no-proxy panels skipped; CHOOSE uses the first candidate;
+`firstOfScene` true exactly at scene changes, incl. the first item); `stepShot(i, dir, length)` clamps;
+`whereLabel(item, scenes)` = "Beach day · shot 3 of 7" (counts all panels of the scene, gaps included).
+
+**Done when:** both entry points open Watch; filmstrip jump, keys and S work; subtitles show; old modal gone.
+
+## BT3 — Swap view (and the empty slot)
+
+**Why:** *swap* is where the user's calls happen. Today the panel view opens inline under the panel's row, mixed into
+the grid, with one long candidate row.
+
+**Behaviour**
+- Clicking a panel opens the **swap view** in the main area instead of the grid (scene nav stays on the left).
+  Top: **strip** — "← Board", the scene name, then the scene's shots as small thumbnails (current highlighted, empty
+  panels dashed; click = switch to that shot; hover plays as on the board). Under it: "Shot i of n", the current
+  moment's description (dim), key hints.
+- Two-up as today (reuse `PanelView`'s players, trim bar on the left side, ★ / 👎 on both sides, **Use this**, `F`
+  full screen, ⋯ Show in Finder / Delete panel). Swap-back after Use this stays as today.
+- **Candidates, grouped** (pure helper `candidateGroups(panel, tree, moments)` replaces `candidateRow`):
+  - Filled / CHOOSE panel, in order: **AI picks** (CHOOSE panels only: their other candidates) · **Similar takes · n**
+    (the current moment's similar moments, nearest first) · **★ from <event>** (the event's ★ moments not already
+    listed, by recording-time distance). Then a link **"+ N more from <event>"** that expands **More from <event>**
+    (the event's other moments, ★ none, by distance); expanded from the start when every group before it is empty
+    (e.g. Lissabon's Creperie has no ★).
+  - **Empty panel**: the event's moments grouped by look group — groups of ≥ 2 as **Similar takes k · n** (groups
+    with a ★ first, then by recording time of their first member; inside a group ★ first, then time), then **Single
+    takes · n**.
+  - Everywhere: never the panel's own moment, never a moment of another panel of the same scene (BT-A). Moments used
+    in **other** scenes: shown in AI / Similar / ★ with their "in panel N" mark, left out of More and of the
+    empty-panel groups.
+  - **Hidden**: 👎 moments that would belong to any group are left out and counted in **"+ N hidden"**; clicking
+    expands a **Hidden · 👎** group. Picking a hidden one shows it on the right; **Use this** on it un-rejects it
+    (`unrejectMoment`) and places it — one undo step. (The usability triage will add "unusable" here later.)
+  - Group header shows its name and count; an empty group is left out, except Similar takes when the moment has none
+    ("No similar takes").
+- Keys: `←` / `→` move through the visible candidates in group order (crossing groups) · `Enter` Use this · `Tab` /
+  `Shift+Tab` next / previous shot of the scene (incl. empty ones) · `F` full screen · `Esc` back to the board grid
+  (scrolled to that panel).
+
+**Tests first** (`tests/unit/web/board-panelview.test.ts`, rewrite the `candidateRow` tests for `candidateGroups`):
+group order and contents for a filled, a CHOOSE and an empty panel; similar vs ★ vs more never repeat a moment;
+same-scene exclusion (BT-A cases carried over); other-scene marks; More auto-expanded flag when the earlier groups are
+empty; empty panel grouping (≥ 2 vs single, ★ groups first, order inside); hidden count and contents; `flatOrder` for
+keyboard steps across groups, with and without More / Hidden expanded.
+
+**Done when:** on the Lissabon copy a panel opens the swap view, groups look right (Kirchenumzug: one big similar
+group; Creperie: More expanded), Use this / swap-back / hidden un-reject / Tab / Esc work, each edit is one undo step.
+
+## BT4 — Scene drag
+
+**Behaviour:** drag a scene in the scene nav to a new position (drop indicator line between scenes); drop = one
+`moveScene` call, one undo step. The ↑ / ↓ buttons stay. Dropping a **panel** on a scene keeps working (moves it to
+the end of that scene) — the two drags are told apart by MIME type (`SCENE_MIME` next to `PANEL_MIME` in
+`web/src/board/grid.ts`).
+
+**Tests first** (`board-grid.test.ts`): `dragKind` recognises the scene MIME; `sceneDropIndex(from, overIndex,
+upperHalf)` gives the target position (moving down vs up, dropping on itself = no move).
+
 ## Deferred / not covered
 
 - The other web pages (clips browse, events, similarity) weren't part of this grill — next candidates for the same

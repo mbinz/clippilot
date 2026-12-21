@@ -94,3 +94,20 @@ Cut critic: unchanged (its "establishing shot in the middle" check stays as it i
 `moment_id` / `event_id`) applied into a new cut with `cut apply` reports `weak_opener` for **Beach day only** (not
 Cliffs, Dolphin trip, Morning, Odeceixe). The real test is the Odeceixe end-to-end run: count the panel moves the user
 still makes.
+
+
+## AF2 — Draft warning: cut-off speech (2026-12-21)
+
+**Why:** the skill tells the agent to avoid moments with `speech_cut`, but nothing checks it after `cut apply` (the
+shake and opener rules do have warnings). From the Lissabon review: "is the edit trying to have a clean transcript?"
+
+**Behaviour:** `draftWarnings` reports `speech_cut` for a filled panel whose moment — with the range it has **after**
+the draft is applied (a panel's `start_sec` / `end_sec` count) — has a spoken sentence crossing its start, end or both
+(same rule as `speech_cut` in `moments list`, `src/core/transcribe/speech.ts`). Message: "Moment X cuts a sentence at
+its start / end / both ("…<the cut sentence, max 60 chars>…"): extend the range to the sentence, trim before it, or
+pick another moment". `alternatives`: none. Not reported for user-touched (protected) moments. Warnings stay advice.
+The skill's "Draft warnings" paragraph gets one sentence on it (done by the planner, the skill is outside the repo).
+
+**Tests first** (`tests/unit/core/storyboard/draft-rules.test.ts`): sentence crossing start / end / both → warning
+with the right side; sentence fully inside or outside → none; a panel trim that makes the cut disappear → none, one
+that creates it → warning; protected moment → none; moment without transcript → none.
