@@ -87,7 +87,7 @@ export function WatchOverlay({ scenes, sceneId, momentsById, onClose, onSwap }: 
   useFrameWatch(videoRef, (t, v) => {
     const c = seq[k];
     if (!c || doneFor.current === k) return;
-    if (!frameEndReached(t, c.range.b, frameSec(null))) return;
+    if (!frameEndReached(t, c.range.b, frameSec(c.fps))) return;
     doneFor.current = k;
     if (k + 1 < seq.length) setK(k + 1);
     else {

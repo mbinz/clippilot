@@ -27,6 +27,17 @@ describe('watchSeq', () => {
     expect(c.src).toBe('c.mp4');
     expect(c.panelId).toBe(scenes[1].panels[1].id);
   });
+  it('carries the clip fps (filled: panel clip; CHOOSE: first candidate clip), null when unknown', () => {
+    const f = filled();
+    (f.clip as { fps: number | null }).fps = 50;
+    const c = choose();
+    (c.candidates[0].clip as unknown as { fps: number }).fps = 30;
+    const seq = watchSeq([scene(1, 'S', [f, c])]);
+    expect(seq.map((x) => x.fps)).toEqual([50, 30]);
+    const noFps = filled();
+    (noFps.clip as { fps: number | null }).fps = null;
+    expect(watchSeq([scene(1, 'S', [noFps])])[0].fps).toBeNull();
+  });
   it('firstOfScene is true exactly at scene changes incl. the first item', () => {
     expect(watchSeq(scenes).map((s) => s.firstOfScene)).toEqual([true, false, true, false]);
   });

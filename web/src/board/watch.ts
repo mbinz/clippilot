@@ -8,8 +8,14 @@ export interface WatchItem {
   panelId: number;
   range: PanelRange;
   src: string;
+  /** Clip fps, for the exact last-frame advance (null = unknown). */
+  fps: number | null;
   /** First shot of its scene in this sequence (scene title shows here). */
   firstOfScene: boolean;
+}
+
+function panelFps(p: BoardPanel): number | null {
+  return p.clip?.fps ?? p.candidates[0]?.clip?.fps ?? null;
 }
 
 function panelSrc(p: BoardPanel): string | null {
@@ -31,7 +37,7 @@ export function watchSeq(scenes: BoardScene[], sceneId?: number): WatchItem[] {
       const range = panelRange(p);
       const src = panelSrc(p);
       if (!range || !src) return;
-      out.push({ sceneIndex, panelIndex, panelId: p.id, range, src, firstOfScene: first });
+      out.push({ sceneIndex, panelIndex, panelId: p.id, range, src, fps: panelFps(p), firstOfScene: first });
       first = false;
     });
   });
