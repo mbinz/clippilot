@@ -23,8 +23,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 ### Now
 - [x] **Board trim** BT1 removal slice — done 2026-12-20 (pool, seen, ghost, create moment, descriptions, speed,
   intent, per-side full screen, hide clip gone; 1383 tests)
-- [ ] **Board alternatives (BT-A)** — panel view never offers moments already in another panel of the same scene.
-  Spec: docs/specs/board-views.md (BT-A). Lissabon review 2026-12-21
+- [x] **Board alternatives (BT-A)** — panel view never offers moments already in another panel of the same scene.
+  Done 2026-12-21 (acc53de): on the Lissabon cut 24 same-scene offers → 0; 1397 tests
 - [ ] **Board subtitles (BT-S)** — spoken sentence under the playing video, "…" where a panel cuts it, `C` toggles;
   review only. Spec: docs/specs/board-views.md (BT-S). From the first Lissabon review (2026-12-21)
 - [ ] **Board trim** next: **mockup ready for review** (`mockups/board-trim.html`: watch / swap / reorder on the real
