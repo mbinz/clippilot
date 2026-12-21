@@ -2,6 +2,7 @@ import type { PM } from '../../board/types';
 import { isHero, isOut } from '../../board/pool';
 import { shakeHint, storyMark } from '../../board/drawer';
 import type { UsageEntry } from '../../board/pool';
+import { setDragChip } from '../../board/dragImage';
 import { VideoThumb, stopHoverPlayback } from './VideoThumb';
 
 interface Props {
@@ -25,6 +26,7 @@ export function MomentTile({ m, used, currentSceneIndex, selected, onSelect }: P
       onDragStart={(e) => {
         stopHoverPlayback();
         e.dataTransfer.setData('text/plain', String(m.id));
+        setDragChip(e, { image: m.thumbnail, label: m.description });
       }}
       onClick={onSelect}
       className={`group/tile relative aspect-video cursor-pointer overflow-hidden rounded-[7px] bg-black ${

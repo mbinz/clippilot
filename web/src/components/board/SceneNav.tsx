@@ -1,6 +1,7 @@
 import type { BoardScene } from '../../board/types';
 import { useState } from 'react';
 import { PANEL_MIME, SCENE_MIME, dragKind, sceneDropIndex } from '../../board/grid';
+import { setDragChip } from '../../board/dragImage';
 import { btnGhost } from './ui';
 
 interface Props {
@@ -33,6 +34,7 @@ export function SceneNav({ scenes, selectedId, onSelect, onAdd, onMove, onDelete
             onDragStart={(e) => {
               e.dataTransfer.setData(SCENE_MIME, String(s.id));
               e.dataTransfer.effectAllowed = 'move';
+              setDragChip(e, { label: s.name });
               setDragId(s.id);
             }}
             onDragEnd={() => { setDragId(null); setLine(null); }}

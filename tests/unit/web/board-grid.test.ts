@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { moveTarget, dragKind, sceneDropIndex, PANEL_MIME, SCENE_MIME } from '../../../web/src/board/grid.js';
+import { moveTarget, dragKind, sceneDropIndex, panelDropIndex, PANEL_MIME, SCENE_MIME } from '../../../web/src/board/grid.js';
 
 describe('moveTarget (position to send when a panel is dropped on insert slot i)', () => {
   const ids = [10, 11, 12, 13];
@@ -61,5 +61,22 @@ describe('scene drag', () => {
     expect(sceneDropIndex(2, 2, false)).toBeNull();
     expect(sceneDropIndex(2, 3, true)).toBeNull(); // upper half of the next = where it already is
     expect(sceneDropIndex(2, 1, false)).toBeNull(); // lower half of the previous
+  });
+});
+
+describe('panelDropIndex (panel dropped on another panel: left half = before, right half = after)', () => {
+  it('moving right: before the target / after the target', () => {
+    expect(panelDropIndex(0, 3, true)).toBe(2);
+    expect(panelDropIndex(0, 3, false)).toBe(3);
+  });
+  it('moving left', () => {
+    expect(panelDropIndex(4, 1, true)).toBe(1);
+    expect(panelDropIndex(4, 1, false)).toBe(2);
+  });
+  it('on itself or next to its own spot = no move', () => {
+    expect(panelDropIndex(2, 2, true)).toBeNull();
+    expect(panelDropIndex(2, 2, false)).toBeNull();
+    expect(panelDropIndex(2, 3, true)).toBeNull();
+    expect(panelDropIndex(2, 1, false)).toBeNull();
   });
 });

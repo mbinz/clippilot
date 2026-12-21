@@ -57,10 +57,15 @@ export function SwapStrip({ scene, selectedId, momentsById, onBack, onSelect, on
       onDragLeave={leave(`slot${index}`)}
       onDrop={dropped((mid) => onInsertMoment(mid, index))}
       title="Drop a moment here to insert a shot"
-      className={`flex-none self-stretch rounded-[3px] transition-all ${
+      className={`relative flex-none self-stretch rounded-[3px] transition-all ${
         drop === `slot${index}` ? 'w-2 bg-bd-focus' : dragging ? 'w-2 bg-bd-s2' : 'w-0'
       }`}
-    />
+    >
+      {/* wider invisible target while a moment is dragged */}
+      {dragging && (
+        <i className="absolute -inset-x-2 inset-y-0 z-[5]" />
+      )}
+    </span>
   );
 
   return (

@@ -33,3 +33,8 @@ export function sceneDropIndex(from: number, overIndex: number, upperHalf: boole
   if (slot === from || slot === from + 1) return null;
   return slot > from ? slot - 1 : slot;
 }
+
+/** Position for `movePanel` when panel `from` is dropped on panel `overIndex` (left half = before it, right half = after). Null = no move. */
+export function panelDropIndex(from: number, overIndex: number, leftHalf: boolean): number | null {
+  return sceneDropIndex(from, overIndex, leftHalf);
+}

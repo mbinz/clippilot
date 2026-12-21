@@ -3,6 +3,7 @@ import type { BoardPanel, BoardScene, PM } from '../../board/types';
 import { flatOrder, groupTitle, type CandidateGroups, type CGroup } from '../../board/panelview';
 import { dragKind } from '../../board/grid';
 import { starLabel } from '../../board/drawer';
+import { setDragChip } from '../../board/dragImage';
 import { fitTwoUp } from '../../board/fullscreen';
 import { isHero, isOut, type UsageEntry } from '../../board/pool';
 import { REASONS, btn, btnAttn, btnDanger, btnGhost, btnPrimary, kbd, tagAi, tagMine } from './ui';
@@ -351,6 +352,7 @@ export function PanelView(p: PanelViewProps) {
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.setData('text/plain', String(right.id));
+                  setDragChip(e, { image: right.thumbnail, label: right.description });
                   e.dataTransfer.effectAllowed = 'copyMove';
                 }}
               >

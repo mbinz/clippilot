@@ -3,7 +3,8 @@ import type { BoardMoment, BoardPanel } from '../../board/types';
 import { fmtSec, panelLength, panelRange } from '../../board/logic';
 import { VideoThumb } from './VideoThumb';
 import { panelMedia } from './media';
-import { PANEL_MIME, dragKind, moveTarget } from '../../board/grid';
+import { PANEL_MIME, dragKind, moveTarget, panelDropIndex } from '../../board/grid';
+import { setDragChip } from '../../board/dragImage';
 
 interface Props {
   panels: BoardPanel[];
@@ -25,6 +26,8 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
   /** Something is being dragged anywhere on the page: slots show their "＋". */
   const [dragging, setDragging] = useState<ReturnType<typeof dragKind>>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
+  /** A panel dragged over another panel: insertion line on its left / right edge. */
+  const [pdrop, setPdrop] = useState<{ id: number; left: boolean } | null>(null);
   // Bring the selected panel's row to the top: also after "N to choose" jumps to another panel.
   useEffect(() => {
     selectedRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -35,6 +38,7 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
     const end = () => {
       setDragging(null);
       setDrop(null);
+      setPdrop(null);
     };
     window.addEventListener('dragenter', start);
     window.addEventListener('dragend', end);
@@ -88,11 +92,15 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
       onDragLeave={leave(`slot${index}`)}
       onDrop={dropsOnSlot(index)}
       title="Insert panel here (or drop a moment / panel)"
-      className={`group/slot flex w-3 flex-none cursor-pointer items-center justify-center self-stretch rounded-[5px] text-sm leading-none transition-colors ${
+      className={`group/slot relative flex w-3 flex-none cursor-pointer items-center justify-center self-stretch rounded-[5px] text-sm leading-none transition-colors ${
         drop === `slot${index}` ? 'bg-bd-focus/40 text-bd-text' : dragging ? 'bg-bd-s2 text-bd-muted' : 'text-transparent hover:bg-bd-s2 hover:text-bd-text'
       }`}
     >
       {'＋'}
+      {/* wider invisible target while something is dragged (events bubble to the slot) */}
+      {dragging && (
+        <i className="absolute -inset-x-2 inset-y-0 z-[5]" />
+      )}
     </div>
   );
 
@@ -116,12 +124,34 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
             onDragStart={(e) => {
               e.dataTransfer.setData(PANEL_MIME, String(p.id));
               e.dataTransfer.effectAllowed = 'move';
+              setDragChip(e, { image: poster, label: p.intent });
             }}
             className="group w-[190px] flex-none scroll-mt-1 cursor-pointer"
             onClick={() => onSelect(p.id)}
-            onDragOver={over(p.id, ['moment'])}
-            onDragLeave={leave(p.id)}
-            onDrop={drops(p.id)}
+            onDragOver={(e) => {
+              const k = dragKind(e.dataTransfer.types);
+              if (k === 'panel') {
+                e.preventDefault();
+                const r = e.currentTarget.getBoundingClientRect();
+                setPdrop({ id: p.id, left: e.clientX < r.left + r.width / 2 });
+              } else over(p.id, ['moment'])(e);
+            }}
+            onDragLeave={(e) => {
+              leave(p.id)(e);
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPdrop((d) => (d?.id === p.id ? null : d));
+            }}
+            onDrop={(e) => {
+              if (dragKind(e.dataTransfer.types) === 'panel') {
+                e.preventDefault();
+                const left = e.clientX < e.currentTarget.getBoundingClientRect().left + e.currentTarget.getBoundingClientRect().width / 2;
+                setPdrop(null);
+                const pid = Number(e.dataTransfer.getData(PANEL_MIME));
+                if (!pid || pid === p.id) return;
+                const from = panels.findIndex((x) => x.id === pid);
+                const to = from < 0 ? i + (left ? 0 : 1) : panelDropIndex(from, i, left);
+                if (to !== null) onMovePanel(pid, to);
+              } else drops(p.id)(e);
+            }}
           >
             <div
               className={`relative aspect-video overflow-hidden rounded-[9px] transition-transform ${
@@ -134,6 +164,9 @@ export function PanelStrip({ panels, selectedId, momentsById, onSelect, onAdd, o
                 <VideoThumb poster={poster} src={src} a={r!.a} b={r!.b} rate={Math.max(1, 2 * r!.speed)} fps={p.clip?.fps ?? p.candidates[0]?.clip?.fps} />
               )}
               <div className={`pointer-events-none absolute inset-0 z-[3] rounded-[9px] ${ring}`} />
+              {pdrop?.id === p.id && pdrop.id !== undefined && (
+                <i className={`pointer-events-none absolute inset-y-0 z-[6] w-[3px] rounded bg-bd-focus ${pdrop.left ? 'left-0' : 'right-0'}`} />
+              )}
               <span className="pointer-events-none absolute left-1.5 top-1.5 z-[4] rounded-[5px] bg-black/80 px-1.5 text-[10.5px] tabular-nums">{i + 1}</span>
               {p.state === 'candidates' && (
                 <span className="pointer-events-none absolute right-1.5 top-1.5 z-[4] rounded-[5px] bg-bd-attn px-1.5 text-[10.5px] font-bold text-[#1d1400]">
