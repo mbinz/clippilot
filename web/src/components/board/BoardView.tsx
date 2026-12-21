@@ -209,7 +209,11 @@ export function BoardView({ projectId }: Props) {
     const target = scenes.find((s) => s.id === targetId);
     if (!target) return;
     const pos = moveTarget(target.panels.map((p) => p.id), panelId, target.panels.length);
-    if (pos !== null) void actions.movePanel(panelId, targetId, pos);
+    if (pos === null) return;
+    void actions.movePanel(panelId, targetId, pos).then((r) => {
+      // The open shot left for another scene: back to the grid.
+      if (r && selPanel?.panel.id === panelId && targetId !== selPanel.scene.id) setOpen(null);
+    });
   };
   /** "Use this in panel N": a candidate is picked, anything else is placed. */
   const useInPanel = async (f: { panel: BoardPanel; scene: BoardScene }, m: PM) => {
@@ -322,6 +326,7 @@ export function BoardView({ projectId }: Props) {
                 onSelect={(id) => openPanel(id, undefined, true)}
                 onDropMoment={(mid, pid) => void dropMoment(mid, pid)}
                 onInsertMoment={(mid, pos) => void insertMoment(mid, pos)}
+                onMovePanel={(id, pos) => void actions.movePanel(id, selPanel.scene.id, pos)}
               />
               <PanelView
                 key={selPanel.panel.id}
