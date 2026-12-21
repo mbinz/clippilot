@@ -41,7 +41,7 @@ function spotTime(panel: PoolPanel, scene: PVTree['scenes'][number], byId: Map<n
 /**
  * Candidates for the right-hand player, in order: the panel's AI candidates, similar moments of the panel's moment
  * (nearest first), then unused moments of the scene's event (★ first, then by distance in recording time to the spot).
- * No duplicates, never the panel's own moment (the left side), never rejected moments / hidden clips.
+ * No duplicates, never the panel's own moment (the left side), never a moment of another panel of the same scene, never rejected moments / hidden clips.
  */
 export function candidateRow(panel: PoolPanel, tree: PVTree, moments: PoolMoment[]): Candidate[] {
   const byId = new Map(moments.map((m) => [m.id, m]));
@@ -50,7 +50,15 @@ export function candidateRow(panel: PoolPanel, tree: PVTree, moments: PoolMoment
   const ownId = panelMomentId(panel);
   const own = ownId == null ? null : byId.get(ownId) ?? null;
 
-  const seen = new Set<number>(ownId == null ? [] : [ownId]);
+  // Moments in the scene's other panels (filled, or any CHOOSE candidate) are never an alternative here.
+  const sameScene = new Set<number>();
+  for (const p of scene?.panels ?? []) {
+    if (p.id === panel.id) continue;
+    const mid = panelMomentId(p);
+    if (mid != null) sameScene.add(mid);
+    for (const c of p.candidates) sameScene.add(c.id);
+  }
+  const seen = new Set<number>([...sameScene, ...(ownId == null ? [] : [ownId])]);
   const row: Candidate[] = [];
   const add = (m: PoolMoment | undefined, group: CandidateGroup): void => {
     if (!m || seen.has(m.id) || isOut(m)) return;

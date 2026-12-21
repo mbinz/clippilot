@@ -45,24 +45,48 @@ describe('candidateRow', () => {
     expect(idsOf(candidateRow(p, tree([p]), ms))).toEqual([4, 5]);
   });
 
-  it('moments used in other panels stay out of the event group but appear (marked) in AI / similar groups', () => {
+  it('similar moment used in another panel of the same scene is not offered; unused ones stay', () => {
     const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300 }), mo(4, { rec: 400 })];
     const p1 = filled(1, 1);
-    const p2 = filled(2, 2); // 2 is similar to 1 and used in panel 2
-    const p3 = filled(3, 3); // 3 is an event moment used elsewhere -> not offered
-    const r = candidateRow(p1, tree([p1, p2, p3]), ms);
+    const p2 = filled(2, 2);
+    const p3 = filled(3, 3);
+    expect(idsOf(candidateRow(p1, tree([p1, p2, p3]), ms))).toEqual([4]);
+  });
+
+  it('similar moment used in a panel of another scene is offered with its mark, but not in the event group', () => {
+    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300 }), mo(4, { rec: 400 })];
+    const p1 = filled(1, 1);
+    const r = candidateRow(p1, tree([p1], [filled(2, 2), filled(3, 3)]), ms);
     expect(idsOf(r)).toEqual([2, 4]);
-    expect(r[0].inPanel).toEqual({ panelId: 2, sceneIndex: 0, panelNo: 2 });
+    expect(r[0].inPanel).toEqual({ panelId: 2, sceneIndex: 1, panelNo: 1 });
     expect(r[1].inPanel).toBeNull();
   });
 
-  it('a CHOOSE candidate used in another panel is offered with its mark', () => {
-    const ms = [mo(20), mo(21)];
-    const p1 = choose(1, [20, 21]);
-    const p2 = filled(2, 21);
-    const r = candidateRow(p1, tree([p1, p2]), ms);
-    expect(idsOf(r)).toEqual([21]);
-    expect(r[0].inPanel?.panelNo).toBe(2);
+  it('CHOOSE candidate also filled in another panel of the same scene is not offered; one used in another scene is, marked', () => {
+    const ms = [mo(20), mo(21), mo(22)];
+    const p1 = choose(1, [20, 21, 22]);
+    const r = candidateRow(p1, tree([p1, filled(2, 21)], [filled(3, 22)]), ms);
+    expect(idsOf(r)).toEqual([22]);
+    expect(r[0].inPanel).toEqual({ panelId: 3, sceneIndex: 1, panelNo: 1 });
+  });
+
+  it('a moment among another same-scene CHOOSE panel candidates is not offered (any group)', () => {
+    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 }), mo(3, { rec: 300 }), mo(4, { rec: 400 })];
+    const p1 = filled(1, 1);
+    const p2 = choose(2, [2, 3]);
+    expect(idsOf(candidateRow(p1, tree([p1, p2]), ms))).toEqual([4]);
+  });
+
+  it('a moment used in the same scene and in another scene is not offered', () => {
+    const ms = [mo(1, { rec: 100, similar_ids: [2] }), mo(2, { rec: 200 })];
+    const p1 = filled(1, 1);
+    expect(idsOf(candidateRow(p1, tree([p1, filled(2, 2)], [filled(3, 2)]), ms))).toEqual([]);
+  });
+
+  it('the CHOOSE panel own other candidates are still offered', () => {
+    const ms = [mo(20), mo(21), mo(22)];
+    const p1 = choose(1, [20, 21, 22]);
+    expect(idsOf(candidateRow(p1, tree([p1, filled(2, 22)]), ms))).toEqual([21]);
   });
 
   it('only the scene event is considered for the event group', () => {
