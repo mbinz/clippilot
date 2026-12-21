@@ -1,6 +1,6 @@
 import type { BoardScene } from '../../board/types';
 import { useState } from 'react';
-import { PANEL_MIME, dragKind } from '../../board/grid';
+import { PANEL_MIME, SCENE_MIME, dragKind, sceneDropIndex } from '../../board/grid';
 import { btnGhost } from './ui';
 
 interface Props {
@@ -12,10 +12,15 @@ interface Props {
   onDelete: () => void;
   /** A panel was dropped on a scene: move it to the end of that scene. */
   onDropPanel: (panelId: number, sceneId: number) => void;
+  /** A scene was dragged to `position` (already corrected for its own removal). */
+  onDropScene: (sceneId: number, position: number) => void;
 }
 
-export function SceneNav({ scenes, selectedId, onSelect, onAdd, onMove, onDelete, onDropPanel }: Props) {
+export function SceneNav({ scenes, selectedId, onSelect, onAdd, onMove, onDelete, onDropPanel, onDropScene }: Props) {
   const [dropId, setDropId] = useState<number | null>(null);
+  /** Scene being dragged, and the line shown: before scene `at` (scenes.length = after the last). */
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [line, setLine] = useState<number | null>(null);
   const idx = scenes.findIndex((s) => s.id === selectedId);
   return (
     <nav className="overflow-auto border-r border-bd-line px-2 py-3 max-[900px]:flex max-[900px]:gap-1 max-[900px]:overflow-x-auto max-[900px]:border-b max-[900px]:border-r-0 max-[900px]:py-1.5">
@@ -24,25 +29,52 @@ export function SceneNav({ scenes, selectedId, onSelect, onAdd, onMove, onDelete
           <div
             key={s.id}
             onClick={() => onSelect(s.id)}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(SCENE_MIME, String(s.id));
+              e.dataTransfer.effectAllowed = 'move';
+              setDragId(s.id);
+            }}
+            onDragEnd={() => { setDragId(null); setLine(null); }}
             onDragOver={(e) => {
-              if (dragKind(e.dataTransfer.types) !== 'panel') return;
-              e.preventDefault();
-              setDropId(s.id);
+              const k = dragKind(e.dataTransfer.types);
+              if (k === 'scene') {
+                e.preventDefault();
+                const r = e.currentTarget.getBoundingClientRect();
+                setLine(i + (e.clientY < r.top + r.height / 2 ? 0 : 1));
+              } else if (k === 'panel') {
+                e.preventDefault();
+                setDropId(s.id);
+              }
             }}
             onDragLeave={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropId((d) => (d === s.id ? null : d));
             }}
             onDrop={(e) => {
-              if (dragKind(e.dataTransfer.types) !== 'panel') return;
+              const k = dragKind(e.dataTransfer.types);
+              if (k === 'scene') {
+                e.preventDefault();
+                const from = scenes.findIndex((x) => x.id === Number(e.dataTransfer.getData(SCENE_MIME)));
+                const r = e.currentTarget.getBoundingClientRect();
+                const pos = from < 0 ? null : sceneDropIndex(from, i, e.clientY < r.top + r.height / 2);
+                setLine(null);
+                setDragId(null);
+                if (pos !== null) onDropScene(scenes[from].id, pos);
+                return;
+              }
+              if (k !== 'panel') return;
               e.preventDefault();
               setDropId(null);
               const pid = Number(e.dataTransfer.getData(PANEL_MIME));
               if (pid) onDropPanel(pid, s.id);
             }}
-            className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-[7px] max-[900px]:flex-none hover:bg-bd-s1 hover:text-bd-text ${
+            className={`relative flex cursor-pointer items-center gap-2 rounded-lg px-2 py-[7px] max-[900px]:flex-none hover:bg-bd-s1 hover:text-bd-text ${
+              dragId === s.id ? 'opacity-40 ' : ''}${
               dropId === s.id ? 'bg-bd-s2 text-bd-text shadow-[0_0_0_2px_var(--color-bd-focus)]' : s.id === selectedId ? 'bg-bd-s2 text-bd-text' : 'text-bd-muted'
             }`}
           >
+            {dragId !== null && line === i && <i className="pointer-events-none absolute -top-px left-1 right-1 h-0.5 rounded bg-bd-focus" />}
+            {dragId !== null && line === scenes.length && i === scenes.length - 1 && <i className="pointer-events-none absolute -bottom-px left-1 right-1 h-0.5 rounded bg-bd-focus" />}
             <span className="w-4 tabular-nums text-bd-dim">{i + 1}</span>
             <span className="flex-1 truncate">{s.name}</span>
             {s.panels.some((p) => p.state === 'candidates') && (

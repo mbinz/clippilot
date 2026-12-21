@@ -1,8 +1,12 @@
 /** Drag payload type of a panel (moments use plain `text/plain` = moment id). */
 export const PANEL_MIME = 'application/x-clippilot-panel';
 
+/** Drag payload type of a scene (scene nav reordering). */
+export const SCENE_MIME = 'application/x-clippilot-scene';
+
 /** What is being dragged, from `DataTransfer.types` (readable during dragover; the data itself is not). */
-export function dragKind(types: readonly string[]): 'panel' | 'moment' | null {
+export function dragKind(types: readonly string[]): 'scene' | 'panel' | 'moment' | null {
+  if (types.includes(SCENE_MIME)) return 'scene';
   if (types.includes(PANEL_MIME)) return 'panel';
   if (types.includes('text/plain')) return 'moment';
   return null;
@@ -18,4 +22,14 @@ export function moveTarget(panelIds: readonly number[], draggedId: number, slotI
   if (from < 0) return slotIndex;
   if (slotIndex === from || slotIndex === from + 1) return null;
   return slotIndex > from ? slotIndex - 1 : slotIndex;
+}
+
+/**
+ * Position to send to `moveScene` when scene `from` is dropped on scene `overIndex` (upper half = before it, lower
+ * half = after it). Null = no move.
+ */
+export function sceneDropIndex(from: number, overIndex: number, upperHalf: boolean): number | null {
+  const slot = overIndex + (upperHalf ? 0 : 1);
+  if (slot === from || slot === from + 1) return null;
+  return slot > from ? slot - 1 : slot;
 }

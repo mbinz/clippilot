@@ -289,6 +289,7 @@ export function BoardView({ projectId }: Props) {
           }}
           onMove={(dir) => void actions.moveScene(scene.id, sceneIdx + dir)}
           onDropPanel={dropPanelOnScene}
+          onDropScene={(id, pos) => void actions.moveScene(id, pos)}
           onDelete={async () => {
             const next = scenes[sceneIdx - 1] ?? scenes[sceneIdx + 1];
             const r = await actions.deleteScene(scene.id, scene.name);

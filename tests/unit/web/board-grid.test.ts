@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { moveTarget, dragKind, PANEL_MIME } from '../../../web/src/board/grid.js';
+import { moveTarget, dragKind, sceneDropIndex, PANEL_MIME, SCENE_MIME } from '../../../web/src/board/grid.js';
 
 describe('moveTarget (position to send when a panel is dropped on insert slot i)', () => {
   const ids = [10, 11, 12, 13];
@@ -36,5 +36,30 @@ describe('dragKind (from DataTransfer.types)', () => {
   it('anything else = null', () => {
     expect(dragKind([])).toBeNull();
     expect(dragKind(['Files'])).toBeNull();
+  });
+});
+
+describe('scene drag', () => {
+  it('dragKind recognises the scene MIME (and it wins over text/plain)', () => {
+    expect(dragKind([SCENE_MIME])).toBe('scene');
+    expect(dragKind([SCENE_MIME, 'text/plain'])).toBe('scene');
+    expect(dragKind([PANEL_MIME])).toBe('panel');
+  });
+
+  it('sceneDropIndex: moving down — upper half of the target puts the scene before it, lower half after it', () => {
+    expect(sceneDropIndex(0, 2, true)).toBe(1);
+    expect(sceneDropIndex(0, 2, false)).toBe(2);
+  });
+
+  it('sceneDropIndex: moving up', () => {
+    expect(sceneDropIndex(3, 1, true)).toBe(1);
+    expect(sceneDropIndex(3, 1, false)).toBe(2);
+  });
+
+  it('sceneDropIndex: dropping on itself or next to its own position is no move', () => {
+    expect(sceneDropIndex(2, 2, true)).toBeNull();
+    expect(sceneDropIndex(2, 2, false)).toBeNull();
+    expect(sceneDropIndex(2, 3, true)).toBeNull(); // upper half of the next = where it already is
+    expect(sceneDropIndex(2, 1, false)).toBeNull(); // lower half of the previous
   });
 });
