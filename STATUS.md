@@ -54,6 +54,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [x] **Board BT5** swap view locked to the window (strip top, candidates bottom, players fill the rest, equal
   heights) + drag a candidate onto a shot in the strip — done 2026-12-21, checked at 1280×800 / 1440×900 / 1920×1080.
   Insert slots between strip shots not tried by hand (synthetic drag) — part of the Safari pass
+- [ ] **Board BT6** dragging you can see: small drag image with the cursor visible; drop a panel on a panel (left /
+  right half) to reorder; wider drop gaps — [spec](docs/specs/board-views.md) (user in Safari, 2026-12-21)
 - [ ] Safari pass of the trimmed board (scene + panel drag by hand, sound/loop sync, portrait clips, Watch) — now due
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded

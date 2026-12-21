@@ -349,6 +349,37 @@ size. If it is pure CSS (grid `minmax(0,1fr)` + `min-height:0` all the way down)
 vertical scroll (`main.scrollHeight === main.clientHeight`); Tab through a scene keeps the layout; a portrait clip (if
 any) fits; expanding "+ N more" keeps one row; F still works; narrow window (< 900 px) unchanged.
 
+## BT6 — Dragging you can see (2026-12-21)
+
+**Why:** user in Safari after BT5: "drag to moment works, but the UX is not good, because the video is visible (faded
+out) so I don't see my pointer and where the dragged video would really go"; moving panels in the grid doesn't work.
+Cause: the browser's default drag image is a snapshot of the whole tile (video included) under the cursor, and in the
+grid a panel can only be dropped on the 12 px gaps between panels (since BE1) — with the cursor hidden that's
+practically unhittable.
+
+**Behaviour**
+- **Small drag image, cursor visible:** every drag of a moment or panel (candidate tiles, the right-hand player, grid
+  panels, strip shots if draggable) sets its own drag image with `setDragImage`: a small still (the moment's poster /
+  thumbnail, ~96×54, rounded, slight shadow) placed **below-right of the cursor** (cursor at the image's top-left
+  corner, a few px outside it) so the pointer and what's under it stay visible. Scenes keep a small text chip (the
+  scene name). Safari needs the image element to be in the DOM and rendered at `dragstart`: keep one hidden-offscreen
+  drag-image element and fill it before the drag (no canvas needed).
+- **Drop a panel on a panel (grid):** a panel being dragged can be dropped **on another panel**: left half = insert
+  before it, right half = after it; a 3 px focus-colour insertion line shows where it goes (in the gap on that side).
+  The gap slots keep working. Dropping on itself = no move. One `movePanel`, one undo step. Moving into another scene
+  via the scene nav stays as is.
+- **Moments onto panels** keep "replace" (drop on a panel) and "insert" (drop on a gap / the "+" end) — but the gaps
+  get a wider hit area while something is dragged (the visible line stays thin; the invisible target ~24 px).
+  Same in the swap view's strip.
+
+**Tests first** (`tests/unit/web/board-grid.test.ts`): `panelDropIndex(fromIndex, overIndex, leftHalf)` → target
+position for `movePanel` (before / after, moving left vs right, on itself or next to its own spot = null — mirror
+`sceneDropIndex`); `dragImageOffset()` constants if any logic. The drag image and hit areas are UI-only.
+
+**Done when:** typecheck + test:all green; on a scratch Lissabon copy in Safari-like conditions (in-app browser + the
+user's own Safari pass): dragging shows a small still with the cursor visible; a grid panel dropped on another
+panel's left / right half lands before / after it; moments still replace / insert; scene drag unchanged.
+
 ## Deferred / not covered
 
 - The other web pages (clips browse, events, similarity) weren't part of this grill — next candidates for the same
