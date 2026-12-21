@@ -100,7 +100,7 @@ describe('fillLookFingerprints', () => {
     const steps = { transcribe: async () => {}, measure: async () => {} };
     const look = { embedder: fake, grab };
     // only done clips -> no Gemini
-    const r0 = await analyzeAware([], DEFAULT_CONFIG, { clips, highlights, transcripts, motion }, steps, () => {}, client, undefined, { look, doneClips: clips.findByIds([clip.id]) });
+    const r0 = await analyzeAware([], DEFAULT_CONFIG, { clips, highlights, transcripts, motion }, steps, () => {}, client, undefined, { makeLook: async () => look, doneClips: clips.findByIds([clip.id]) });
     expect(gemini).toBe(0);
     expect(r0.look).toMatchObject({ created: 1 });
     // a pending clip too
@@ -109,7 +109,7 @@ describe('fillLookFingerprints', () => {
       fps: 25, nb_frames: null, has_video: 1, has_audio: 1, codec: null, recorded_at: null, start_timecode: null,
       location: null, manual_tags: null, people: null,
     });
-    const r1 = await analyzeAware(clips.findByIds([c2.id]), DEFAULT_CONFIG, { clips, highlights, transcripts, motion }, steps, () => {}, client, undefined, { look, doneClips: clips.findByIds([clip.id]) });
+    const r1 = await analyzeAware(clips.findByIds([c2.id]), DEFAULT_CONFIG, { clips, highlights, transcripts, motion }, steps, () => {}, client, undefined, { makeLook: async () => look, doneClips: clips.findByIds([clip.id]) });
     expect(gemini).toBe(1);
     expect(r1.look).toMatchObject({ created: 1, redone: 0 });
     expect(highlights.findByClip(c2.id)[0]!.look_vec).not.toBeNull();

@@ -1,3 +1,4 @@
+import type { SpeechCut } from '../transcribe/speech.js';
 import type { Brief, Draft } from './schema.js';
 
 /** The slice of a moment row (`StoryboardService.listMoments`) the draft rules look at. */
@@ -16,12 +17,18 @@ export interface RuleMoment {
   end_sec: number;
   speed: number;
   speech: string | null;
+  /** Which boundary cuts a spoken sentence (`speech_cut` warning); absent = unknown / no transcript. */
+  speech_cut?: SpeechCut;
+  /** The sentences cut at the start / end of the range (text). */
+  cut_sentences?: { start: string | null; end: string | null };
+  /** The user decided or edited this moment (confirmed, ★, own trim / speed): rules stay silent about it. */
+  protected?: boolean;
   jitter: { score: number; band: string } | null;
   motion: { camera: number; change: number } | null;
   shakes: { confidence: string }[] | null;
 }
 
-export type DraftWarningType = 'shaky_alternative' | 'shaky_kept' | 'too_long' | 'weak_opener';
+export type DraftWarningType = 'shaky_alternative' | 'shaky_kept' | 'too_long' | 'weak_opener' | 'speech_cut';
 
 export interface DraftWarning {
   /** 1-based scene and panel number in the draft. */
@@ -73,6 +80,16 @@ export function draftWarnings(draft: Draft, moments: RuleMoment[], brief: Brief 
       } else if (isStar(m) || mustHave.has(m.id)) {
         add('shaky_kept', `Moment ${m.id} is shaky but kept (${isStar(m) ? '★' : 'brief must-have'}) and has no calmer alternative`);
       }
+    }
+
+    if (m.speech_cut && !m.protected) {
+      const quote = (t: string | null | undefined) => {
+        const x = (t ?? '').trim();
+        return x.length > 60 ? x.slice(0, 60) : x;
+      };
+      const quotes = [m.speech_cut !== 'end' ? quote(m.cut_sentences?.start) : '', m.speech_cut !== 'start' ? quote(m.cut_sentences?.end) : '']
+        .filter((q) => q).map((q) => `"…${q}…"`).join(' / ');
+      add('speech_cut', `Moment ${m.id} cuts a sentence at its ${m.speech_cut}${quotes ? ` (${quotes})` : ''}: extend the range to the sentence, trim before it, or pick another moment`);
     }
 
     const played = (m.end_sec - m.start_sec) / m.speed;

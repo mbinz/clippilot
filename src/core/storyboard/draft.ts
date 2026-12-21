@@ -3,9 +3,11 @@ import type { Clip } from '../../types/clip.js';
 import type { HighlightRecord } from '../../db/repositories/highlight.repository.js';
 import { speedAllowed } from '../analyze/highlights.js';
 import { BriefSchema, DraftSchema, DraftValidationError, formatIssues, type Draft } from './schema.js';
-import { MIN_CUT_PART_SEC, MIN_PANEL_SEC, type StoryboardService } from './service.js';
+import { MIN_CUT_PART_SEC, MIN_PANEL_SEC, type MomentRow, type StoryboardService } from './service.js';
 import { HighlightRepository } from '../../db/repositories/highlight.repository.js';
-import { draftWarnings, type DraftWarning } from './rules.js';
+import { draftWarnings, type DraftWarning, type RuleMoment } from './rules.js';
+import { cutSentenceTexts } from '../transcribe/speech.js';
+import type { TranscriptSegment, TranscriptWord } from '../transcribe/whisper.js';
 
 export const KEPT_SCENE_NAME = 'Kept';
 const SPEEDS = [1, 0.5, 0.25];
@@ -66,6 +68,27 @@ export function validateDraft(db: Database.Database, projectId: number | null, d
     });
   });
   return errors;
+}
+
+/** Moments as applied, plus what the speech rule needs: the cut sentences' text and whether the user touched the moment. */
+function ruleMoments(db: Database.Database, rows: MomentRow[]): RuleMoment[] {
+  const repo = new HighlightRepository(db);
+  const transcripts = new Map<number, { segments: TranscriptSegment[]; words: TranscriptWord[] } | null>();
+  const transcript = (clipId: number) => {
+    if (!transcripts.has(clipId)) {
+      const r = db.prepare('SELECT segments_json, words_json FROM transcripts WHERE clip_id = ?').get(clipId) as { segments_json: string; words_json: string } | undefined;
+      transcripts.set(clipId, r ? { segments: JSON.parse(r.segments_json), words: JSON.parse(r.words_json) } : null);
+    }
+    return transcripts.get(clipId)!;
+  };
+  return rows.map((m) => {
+    if (!m.speech_cut) return m;
+    const t = transcript(m.clip_id);
+    return {
+      ...m, protected: repo.protectionReasons(m.id).length > 0,
+      ...(t ? { cut_sentences: cutSentenceTexts(t.segments, t.words, m.start_sec, m.end_sec) } : {}),
+    };
+  });
 }
 
 /**
@@ -132,7 +155,7 @@ export function applyDraft(
       for (const scene of oldScenes) svc.deleteScene(scene.id);
     }
     const brief = cut.brief ? BriefSchema.safeParse(cut.brief) : null;
-    const warnings = draftWarnings(draft, svc.listMoments(cut.cut.project_id), brief?.success ? brief.data : null);
+    const warnings = draftWarnings(draft, ruleMoments(db, svc.listMoments(cut.cut.project_id)), brief?.success ? brief.data : null);
     return { scenes: draft.scenes.length, panels, warnings };
   })();
 }

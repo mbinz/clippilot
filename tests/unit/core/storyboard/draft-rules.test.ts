@@ -3,6 +3,7 @@ import { setup } from './_helpers.js';
 import { draftWarnings, type RuleMoment } from '../../../../src/core/storyboard/rules.js';
 import { DraftValidationError, type Draft } from '../../../../src/core/storyboard/schema.js';
 import { HighlightRepository } from '../../../../src/db/repositories/highlight.repository.js';
+import { TranscriptRepository } from '../../../../src/db/repositories/transcript.repository.js';
 
 const mo = (id: number, o: Partial<RuleMoment> = {}): RuleMoment => ({
   id, status: 'proposed', look_group: null, tier: 'solid', user_tier: null, role: 'detail', event_id: 1, shot: 'medium', start_sec: 0, end_sec: 4, speed: 1,
@@ -276,5 +277,74 @@ describe('draft cut_out', () => {
     expect(errors.join('\n')).toMatch(/panels\.5.*moment_id/);
     expect(errors.join('\n')).toMatch(/panels\.6.*inside/);
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM highlights').get()).toEqual({ n: 2 });
+  });
+});
+
+describe('draftWarnings - speech_cut (AF2)', () => {
+  const cutM = (id: number, cut: 'start' | 'end' | 'both', o: Partial<RuleMoment> = {}) => mo(id, {
+    speech_cut: cut, cut_sentences: { start: cut === 'end' ? null : 'Und dann sind wir losgefahren', end: cut === 'start' ? null : 'Das war der schönste Tag überhaupt und noch viel mehr Text dazu hier' }, ...o,
+  });
+
+  it('start / end / both: one warning naming the side and quoting the cut sentence (max 60 chars), no alternatives', () => {
+    for (const side of ['start', 'end', 'both'] as const) {
+      const w = draftWarnings(draft(1), [cutM(1, side)], null);
+      expect(w).toEqual([expect.objectContaining({ panel: { scene: 1, panel: 1 }, moment_id: 1, type: 'speech_cut' })]);
+      expect(w[0]!.alternatives).toBeUndefined();
+      expect(w[0]!.message).toMatch(new RegExp(`Moment 1 cuts a sentence at its ${side}`));
+      expect(w[0]!.message).toMatch(/extend the range to the sentence, trim before it, or pick another moment/);
+    }
+    const msg = draftWarnings(draft(1), [cutM(1, 'end')], null)[0]!.message;
+    expect(msg).toContain('"…');
+    const quoted = /"…(.*)…"/.exec(msg)![1]!;
+    expect(quoted.length).toBeLessThanOrEqual(60);
+  });
+
+  it('no cut -> none; moment without transcript (speech_cut absent / null) -> none', () => {
+    expect(draftWarnings(draft(1), [mo(1, { speech_cut: null })], null)).toEqual([]);
+    expect(draftWarnings(draft(1), [mo(1)], null)).toEqual([]);
+  });
+
+  it('protected (user-touched) moment -> none', () => {
+    expect(draftWarnings(draft(1), [cutM(1, 'start', { protected: true })], null)).toEqual([]);
+  });
+});
+
+describe('applyDraft speech_cut warnings (AF2)', () => {
+  let t: ReturnType<typeof setup>;
+  let cutId: number;
+  let m: number[];
+  beforeEach(() => {
+    t = setup();
+    cutId = t.svc.createCut(t.projectId, 'Main').id;
+    const clipId = t.addClip({ fps: 25, duration: 60 }).id;
+    new TranscriptRepository(t.db).save(clipId, 'm', {
+      language: 'de',
+      segments: [{ start: 4, end: 8, text: 'Schau mal die Delfine.' }],
+      words: [
+        { start: 4, end: 5, text: 'Schau', p: 1 }, { start: 5, end: 5.5, text: 'mal', p: 1 },
+        { start: 5.5, end: 6.5, text: 'die', p: 1 }, { start: 6.5, end: 8, text: 'Delfine.', p: 1 },
+      ],
+    });
+    m = t.addMoments(clipId, [{ start_sec: 1, end_sec: 6 }, { start_sec: 20, end_sec: 25 }]);
+  });
+  const apply = (panel: object) => t.svc.applyDraft(cutId, { scenes: [{ name: 'S', panels: [panel] }] }, { mode: 'replace' }).warnings;
+
+  it('a moment ending inside a sentence warns, quoting it', () => {
+    const w = apply({ intent: 'a', moment_id: m[0] });
+    expect(w).toEqual([expect.objectContaining({ type: 'speech_cut', moment_id: m[0] })]);
+    expect(w[0]!.message).toMatch(/at its end/);
+    expect(w[0]!.message).toContain('Schau mal die Delfine.');
+  });
+
+  it('a panel trim that removes the cut -> none; one that creates it -> warning', () => {
+    expect(apply({ intent: 'a', moment_id: m[0], start_sec: 1, end_sec: 3.5 })).toEqual([]);
+    expect(apply({ intent: 'a', moment_id: m[0], start_sec: 1, end_sec: 8.5 })).toEqual([]);
+    expect(apply({ intent: 'a', moment_id: m[1] })).toEqual([]);
+    expect(apply({ intent: 'a', moment_id: m[1], start_sec: 5, end_sec: 25 })).toEqual([expect.objectContaining({ type: 'speech_cut' })]);
+  });
+
+  it('a user-touched (confirmed) moment is not reported', () => {
+    t.svc.confirmMoment(m[0]!);
+    expect(apply({ intent: 'a', moment_id: m[0] })).toEqual([]);
   });
 });

@@ -57,6 +57,20 @@ export function speechForRange(
   return { text, cut };
 }
 
+/** The sentences a range cuts at its start and at its end (text), null where the boundary is clean. */
+export function cutSentenceTexts(
+  segments: TranscriptSegment[],
+  words: TranscriptWord[],
+  start: number,
+  end: number,
+): { start: string | null; end: string | null } {
+  const sentences = transcriptSentences(segments, words);
+  return {
+    start: sentences.find((s) => s.start < start && start < s.end)?.text ?? null,
+    end: sentences.find((s) => s.start < end && end < s.end)?.text ?? null,
+  };
+}
+
 /**
  * A range that cuts into speech is widened to the start of the segment at its start and the end of the segment at its
  * end. No upper length cap; clamped to [0, durationSec] when given. Ranges that touch no speech are returned as is.
