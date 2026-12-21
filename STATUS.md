@@ -52,7 +52,8 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   placement (no side drawer), create a moment (`moment add`), full-screen compare, moment descriptions (`moment
   describe`); migrations 030/031 — [spec](docs/specs/board-editing.md)
 - [ ] **Board BT5** swap view locked to the window: strip fixed on top, candidates fixed at the bottom, players fill the
-  rest — [spec](docs/specs/board-views.md) (user, 2026-12-21)
+  rest; + drag a candidate onto a shot / between shots in the strip (lost in BT3) — [spec](docs/specs/board-views.md)
+  (user, 2026-12-21)
 - [ ] Safari pass of the trimmed board (scene + panel drag by hand, sound/loop sync, portrait clips, Watch) — now due
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded
