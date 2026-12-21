@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { setup } from './_helpers.js';
+import { setup, setLook } from './_helpers.js';
 import { HighlightRepository } from '../../../../src/db/repositories/highlight.repository.js';
 
 type T = ReturnType<typeof setup>;
@@ -158,6 +158,21 @@ describe('AI edits (--ai): trim / speed / place keep the moment unprotected', ()
       expect(hl.protectionReasons(res.sibling_id)).toEqual([]);
       expect((t.db.prepare('SELECT source FROM story_segments WHERE id = ?').get(p.id) as any).source).toBe('user');
       expect((t.db.prepare('SELECT source FROM story_segments WHERE id = ?').get(res.panels[0]) as any).source).toBe('user');
+    });
+
+    it('the sibling inherits the parent\'s look fingerprint as a stale estimate (refreshed later), so it has similar takes', () => {
+      setLook(t.db, [m[0]!, m[1]!]);
+      const res = t.svc.cutOutMoment(m[0]!, 5, 7, { ai: true, cutId });
+      const sib = row(res.sibling_id);
+      expect(sib.look_vec).toEqual(row(m[0]!).look_vec);
+      expect([sib.look_model, sib.look_start_sec, sib.look_end_sec]).toEqual(['test', 2, 12]);
+      expect(t.svc.alternatives(res.sibling_id)).toContain(m[1]);
+    });
+
+    it('a split sibling inherits the look fingerprint too', () => {
+      setLook(t.db, [m[0]!]);
+      const res = t.svc.splitMoment(m[0]!, [{ start: 2, end: 6 }, { start: 7, end: 12 }]);
+      expect(row(res.sibling_ids[0]!).look_vec).toEqual(row(m[0]!).look_vec);
     });
 
     it('the sibling inherits the speed as an AI speed', () => {

@@ -19,7 +19,7 @@ export interface LookMoment {
   rec_sec: number;
   /** Rejected moment or hidden clip. */
   out: boolean;
-  /** Fresh, normalized fingerprint; null = missing or stale. */
+  /** Normalized fingerprint (a stale one counts as estimate until refreshed); null = missing. */
   vec: Float32Array | null;
 }
 
@@ -35,7 +35,7 @@ export function score(a: LookMoment, b: LookMoment): number {
 /**
  * Same-event moments with a fingerprint, not out and not the subject, nearest first, split at `LOOK_THRESHOLD`.
  * With `groups` (see `lookGroups`) the subject's group members always count as similar (SM-7), whatever their pair
- * score. A subject without a fingerprint has nothing similar (SM-5).
+ * score. A subject without a fingerprint has nothing similar (SM-5); a stale one is not missing.
  */
 export function similarTo(
   subject: LookMoment, moments: LookMoment[], groups?: Map<number, number | null>,

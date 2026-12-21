@@ -33,6 +33,10 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   AF2 cut-off speech draft warning (+ skill text) — done 2026-12-21 (dbfa36a…7c753e5) — [spec](docs/specs/small-fixes.md)
 - [x] **Agent fixes** AF1 story order — done 2026-12-20: `weak_opener` draft warning + drafting rule on scene order
   (skill); fires on Arrifana's Beach day only — [spec](docs/specs/agent-fixes.md)
+- [x] **Similar takes after CLI trims** — done 2026-12-21: a re-trimmed moment's stale look fingerprint counts until
+  refreshed (SM-5 revised), cut-out/split siblings inherit it, the board server refreshes stale ones in the background
+  on `GET /moments` — [spec](docs/specs/similar-moments.md). Deferred: missing fingerprints of AI-created moments still
+  wait for `analyze`
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar
   group; re-draft untouched panels on request — grill/spec per item
 - [ ] **Lissabon end to end** (replaces Odeceixe, 2026-12-20) — fresh, never-reviewed material: `~/Video/ClipPilot

@@ -1,5 +1,4 @@
 import { similarTo, lookGroups, type LookMoment } from '../look/similar.js';
-import { lookState } from '../look/stale.js';
 import type Database from 'better-sqlite3';
 import type { BriefState, Cut, Panel, PanelSource, Scene } from '../../types/story.js';
 import type { Clip } from '../../types/clip.js';
@@ -279,17 +278,18 @@ export class StoryboardService {
   }
 
   /**
-   * Look fingerprints of a project's moments for ranking: fresh ones only (missing / stale -> `vec` null), rejected
-   * moments and hidden clips flagged `out`.
+   * Look fingerprints of a project's moments for ranking, rejected moments and hidden clips flagged `out`. A stale
+   * fingerprint (moment re-trimmed since) still counts as the look estimate until it is refreshed (SM-5 revised);
+   * only a missing one leaves `vec` null.
    */
   private lookMoments(projectId: number): LookMoment[] {
-    const rows = this.db.prepare(`SELECT h.id, h.start_sec, h.end_sec, h.status, h.look_vec, h.look_start_sec, h.look_end_sec,
+    const rows = this.db.prepare(`SELECT h.id, h.start_sec, h.status, h.look_vec,
         c.event_id, c.recorded_at, c.hidden FROM highlights h JOIN clips c ON c.id = h.clip_id WHERE c.project_id = ?`)
-      .all(projectId) as (Parameters<typeof lookState>[0] & { id: number; status: string; event_id: number | null; recorded_at: string | null; hidden: number })[];
+      .all(projectId) as { id: number; start_sec: number; status: string; look_vec: Buffer | null; event_id: number | null; recorded_at: string | null; hidden: number }[];
     return rows.map((r) => ({
       id: r.id, event_id: r.event_id, out: r.status === 'rejected' || r.hidden !== 0,
       rec_sec: (Date.parse(r.recorded_at ?? '') || 0) / 1000 + r.start_sec,
-      vec: lookState(r) === 'fresh' ? new Float32Array(new Uint8Array(r.look_vec!).buffer) : null,
+      vec: r.look_vec ? new Float32Array(new Uint8Array(r.look_vec).buffer) : null,
     }));
   }
 
@@ -300,7 +300,7 @@ export class StoryboardService {
     return new Map(ms.map((m) => [m.id, similarTo(m, ms, groups).similar]));
   }
 
-  /** Similar moments of one moment (see `similarIds`); a moment without a fresh fingerprint has none. */
+  /** Similar moments of one moment (see `similarIds`); a moment without a fingerprint has none. */
   alternatives(momentId: number): number[] {
     const row = this.db.prepare('SELECT c.project_id FROM highlights h JOIN clips c ON c.id = h.clip_id WHERE h.id = ?')
       .get(momentId) as { project_id: number } | undefined;
@@ -626,15 +626,20 @@ export class StoryboardService {
     });
   }
 
-  /** A new unprotected AI moment on the same clip with the same tags / speed, covering `startSec`..`endSec`, `split_of` = `m`. */
+  /**
+   * A new unprotected AI moment on the same clip with the same tags / speed, covering `startSec`..`endSec`, `split_of` = `m`.
+   * It inherits `m`'s look fingerprint with `m`'s range: stale, so it counts as the look estimate until refreshed.
+   */
   private insertSibling(m: HighlightRecord, startSec: number, endSec: number): number {
     const fps = this.clip(m.clip_id).fps;
     const r = this.db.prepare(`INSERT INTO highlights (clip_id, start_sec, end_sec, ai_start_sec, ai_end_sec, description, tier, shot, role,
-        issues, slowmo, slowmo_reason, suggested_speed, audio_keep, audio_type, speed, ai_speed, split_of)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        issues, slowmo, slowmo_reason, suggested_speed, audio_keep, audio_type, speed, ai_speed, split_of,
+        look_vec, look_model, look_start_sec, look_end_sec)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, look_vec, look_model, look_start_sec, look_end_sec
+      FROM highlights WHERE id = ?`)
       .run(m.clip_id, startSec, endSec, startSec, endSec, m.description, m.tier, m.shot, m.role, m.issues, m.slowmo,
         m.slowmo_reason, m.suggested_speed, m.audio_keep, m.audio_type, m.speed,
-        m.speed === defaultSpeed(m.suggested_speed, fps) ? null : m.speed, m.id);
+        m.speed === defaultSpeed(m.suggested_speed, fps) ? null : m.speed, m.id, m.id);
     return Number(r.lastInsertRowid);
   }
 

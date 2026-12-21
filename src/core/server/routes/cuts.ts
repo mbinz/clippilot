@@ -14,6 +14,7 @@ import { cutToSegments } from '../../storyboard/export.js';
 import { exportSegments } from '../../export/index.js';
 import type { Tier } from '../../tiers.js';
 import { fillLookFingerprints, type LookDeps } from '../../look/index.js';
+import { lookState } from '../../look/stale.js';
 import { createSiglipEmbedder } from '../../look/siglip.js';
 import { ClipRepository } from '../../../db/repositories/clip.repository.js';
 import { HighlightRepository } from '../../../db/repositories/highlight.repository.js';
@@ -53,12 +54,35 @@ export function createCutRoutes(db: Database.Database, options: CutRoutesOptions
   };
   /** One fingerprint job at a time, never blocking a response; failures leave the moment without a fingerprint ("new"). */
   let lookQueue: Promise<unknown> = Promise.resolve();
-  const fingerprintInBackground = (clipId: number): void => {
+  const fingerprintInBackground = (clipId: number, done?: () => void): void => {
     lookQueue = lookQueue.then(async () => {
       const clip = new ClipRepository(db).findById(clipId);
       if (!clip) return;
       await fillLookFingerprints([clip], { highlights: new HighlightRepository(db) }, await getLookDeps());
-    }).catch((err) => { console.error(`look fingerprint for clip ${clipId} failed: ${(err as Error).message}`); });
+    }).catch((err) => { console.error(`look fingerprint for clip ${clipId} failed: ${(err as Error).message}`); })
+      .finally(() => done?.());
+  };
+
+  /**
+   * Stale fingerprints (moment re-trimmed since, e.g. by the CLI) are recomputed in the background when the board loads
+   * moments; until then the stale one counts as estimate. A clip is queued once while pending; a moment whose refresh
+   * failed is not retried for the same range (`tried`), so a broken proxy does not re-run on every load.
+   */
+  const lookKey = (h: { id: number; start_sec: number; end_sec: number }) => `${h.id}:${h.start_sec}:${h.end_sec}`;
+  const pendingLook = new Set<number>();
+  const triedLook = new Set<string>();
+  const refreshStaleLooks = (projectId: number): void => {
+    const rows = db.prepare(`SELECT h.id, h.clip_id, h.start_sec, h.end_sec, h.look_vec, h.look_start_sec, h.look_end_sec
+      FROM highlights h JOIN clips c ON c.id = h.clip_id WHERE c.project_id = ? AND h.look_vec IS NOT NULL`)
+      .all(projectId) as (Parameters<typeof lookState>[0] & { id: number; clip_id: number })[];
+    for (const h of rows) {
+      if (pendingLook.has(h.clip_id) || lookState(h) !== 'stale' || triedLook.has(lookKey(h))) continue;
+      pendingLook.add(h.clip_id);
+      fingerprintInBackground(h.clip_id, () => {
+        pendingLook.delete(h.clip_id);
+        for (const m of new HighlightRepository(db).findByClip(h.clip_id)) if (lookState(m) !== 'fresh') triedLook.add(lookKey(m));
+      });
+    }
   };
 
   const media = (clipId: number, proxyPath: string | null) => {
@@ -332,6 +356,7 @@ export function createCutRoutes(db: Database.Database, options: CutRoutesOptions
       includeHidden: c.req.query('include_hidden') === '1',
     });
     const similar = svc.similarIds(pid);
+    refreshStaleLooks(pid);
     return c.json({
       data: rows.map((m) => ({ ...m, similar_ids: similar.get(m.id) ?? [], thumbnail: thumbNear(m.clip_id, (m.start_sec + m.end_sec) / 2), clip: clipInfo(m.clip_id) })),
     });

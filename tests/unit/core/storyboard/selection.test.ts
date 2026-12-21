@@ -81,15 +81,20 @@ describe('board selection file + context', () => {
   });
 
   describe('alternatives (similar by look, SM2)', () => {
-    it('same event, fresh fingerprint, above the line, not rejected/hidden; nearest first; missing/stale/other event out', () => {
+    it('same event, fingerprint, above the line, not rejected/hidden; nearest first; missing/other event out', () => {
       const more = t.addMoments(clip, [{ start_sec: 25, end_sec: 28 }, { start_sec: 1, end_sec: 1.8 }, { start_sec: 28.5, end_sec: 29.5 }]);
       // ms[0] angle 0; ms[2] nearly identical, ms[1] close, more[1] different shot, more[0] rejected, more[2] no fingerprint
       const angle: Record<number, number> = { [ms[0]]: 0, [ms[1]]: 0.4, [ms[2]]: 0.1, [more[0]]: 0.05, [more[1]]: 1.5 };
       setLook(t.db, [...ms, more[0], more[1]], (id) => angle[id]!);
       t.db.prepare("UPDATE highlights SET status = 'rejected' WHERE id = ?").run(more[0]);
       expect(t.svc.alternatives(ms[0])).toEqual([ms[2], ms[1]]);
-      // stale after a re-trim: drops out of the list
+      // stale after a re-trim: its old fingerprint still counts (SM-5 revised), both as candidate and as subject
       t.db.prepare('UPDATE highlights SET end_sec = 7 WHERE id = ?').run(ms[1]);
+      t.db.prepare('UPDATE highlights SET start_sec = 0.5 WHERE id = ?').run(ms[0]);
+      expect(t.svc.alternatives(ms[0])).toEqual([ms[2], ms[1]]);
+      expect(t.svc.alternatives(ms[1])).toContain(ms[0]);
+      // a moment without any fingerprint is out
+      t.db.prepare('UPDATE highlights SET look_vec = NULL WHERE id = ?').run(ms[1]);
       expect(t.svc.alternatives(ms[0])).toEqual([ms[2]]);
       // a hidden clip's moments and another event's moments are out
       const c2 = t.addClip().id;
