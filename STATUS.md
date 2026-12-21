@@ -25,10 +25,10 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   intent, per-side full screen, hide clip gone; 1383 tests)
 - [x] **Board alternatives (BT-A)** — panel view never offers moments already in another panel of the same scene.
   Done 2026-12-21 (acc53de): on the Lissabon cut 24 same-scene offers → 0; 1397 tests
-- [ ] **Board subtitles (BT-S)** — spoken sentence under the playing video, "…" where a panel cuts it, `C` toggles;
-  review only. Spec: docs/specs/board-views.md (BT-S). From the first Lissabon review (2026-12-21)
-- [ ] **Board trim** — mockup reviewed 2026-12-21 ("makes sense to build"): BT2 Watch → BT3 Swap view (+ empty slot)
-  → BT4 Scene drag, after BT-S — [spec](docs/specs/board-views.md)
+- [x] **Board subtitles (BT-S)** — done 2026-12-21: sentence under every playing video, "…" at cut sentences, `C` toggles
+- [x] **Board trim** BT2 Watch · BT3 Swap view (+ empty slot, grouped candidates, hidden takes) · BT4 Scene drag — done
+  2026-12-21, checked on a Lissabon copy (1434 tests) — [spec](docs/specs/board-views.md). Open: un-reject + place is two
+  undo steps; "unusable" in Hidden comes with the usability triage; scene drag not tried by hand yet
 - [x] **Small fixes** F1 fingerprints on a fresh project · F2 `ui` rebuilds a stale board · F3 typecheck covers `web/` ·
   AF2 cut-off speech draft warning (+ skill text) — done 2026-12-21 (dbfa36a…7c753e5) — [spec](docs/specs/small-fixes.md)
 - [x] **Agent fixes** AF1 story order — done 2026-12-20: `weak_opener` draft warning + drafting rule on scene order
@@ -51,7 +51,7 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
 - [x] **Board editing** BE1–BE5 — done 2026-11-26: panel grid + drag/insert, two-up panel view, pool ≈ marks + ghost
   placement (no side drawer), create a moment (`moment add`), full-screen compare, moment descriptions (`moment
   describe`); migrations 030/031 — [spec](docs/specs/board-editing.md)
-- [ ] Safari pass of the trimmed board (drag by hand, sound/loop sync, portrait clips) — after the board trim
+- [ ] Safari pass of the trimmed board (scene + panel drag by hand, sound/loop sync, portrait clips, Watch) — now due
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded
 - [ ] **Learning from edits, part 1b** — L0 instructions in one folder. Note: skills aren't in the repo (only
