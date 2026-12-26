@@ -48,6 +48,21 @@ describe('buildStoryPrompt [D-11]', () => {
   });
 });
 
+describe('buildStoryPrompt pacing from the brief', () => {
+  it('uses ~3 s without pacing, the brief hold_sec upper bound with it, and says the brief wins', () => {
+    const f = fixture();
+    const a = buildStoryPrompt(f.svc.getCut(f.cut.id)!);
+    expect(a.system).toContain('~3 s');
+    expect(a.system).toMatch(/brief's pacing and notes win/);
+    expect(a.system).toMatch(/never propose a trim only to reach a usual length/i);
+    f.svc.setBrief(f.cut.id, { target_sec: 90, audience: 'family', mood: 'calm', must_have: [], ending: 'x', pacing: { hold_sec: [0.8, 1.5] } }, 'confirmed');
+    const b = buildStoryPrompt(f.svc.getCut(f.cut.id)!);
+    expect(b.system).toContain('~1.5 s');
+    expect(b.system).not.toContain('~3 s');
+    expect(b.system).toMatch(/brief's pacing and notes win/);
+  });
+});
+
 describe('buildStoryPrompt proposals and panel timing', () => {
   it('describes the proposal format and gives clip in/out, speed and preview start per panel, plus speech', () => {
     const f = fixture();

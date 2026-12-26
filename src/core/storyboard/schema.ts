@@ -1,5 +1,18 @@
 import { z } from 'zod';
 
+const PlayedSec = z.number().positive();
+
+/** How fast the film should move (played seconds); every field optional, the gaps come from `pacingOf`. */
+export const PacingSchema = z.object({
+  /** Typical length of a static / silent shot. */
+  hold_sec: z.tuple([PlayedSec, PlayedSec]).refine(([min, max]) => min <= max, { message: 'hold_sec: min must be <= max' }).optional(),
+  /** A static / silent shot longer than this is too long. */
+  max_static_sec: PlayedSec.optional(),
+  /** The same for speech / action moments. */
+  max_action_sec: PlayedSec.optional(),
+});
+export type PacingInput = z.infer<typeof PacingSchema>;
+
 export const BriefSchema = z.object({
   target_sec: z.number().positive(),
   /** Who the film is for, e.g. "family", "friends / social"; steers tone and length. */
@@ -11,6 +24,7 @@ export const BriefSchema = z.object({
   })),
   ending: z.string(),
   notes: z.string().optional(),
+  pacing: PacingSchema.optional(),
 });
 export type Brief = z.infer<typeof BriefSchema>;
 

@@ -238,3 +238,16 @@ describe('brief_check [C1d]', () => {
     });
   });
 });
+
+describe('pacing [AF3]', () => {
+  it('carries the resolved pacing: defaults without a brief pacing, the brief values with one', async () => {
+    const f = fixture();
+    const ctx = await buildContext(f.svc, new HighlightRepository(f.db), f.cut.id, out, { grab });
+    expect(ctx.pacing).toEqual({ hold_sec: [2, 3], max_static_sec: 8, max_action_sec: 20 });
+    f.svc.setBrief(f.cut.id, {
+      target_sec: 16, audience: 'family', mood: 'calm', ending: 'x', must_have: [], pacing: { hold_sec: [0.8, 1.5], max_static_sec: 4 },
+    }, 'confirmed');
+    const ctx2 = await buildContext(f.svc, new HighlightRepository(f.db), f.cut.id, out, { grab });
+    expect(ctx2.pacing).toEqual({ hold_sec: [0.8, 1.5], max_static_sec: 4, max_action_sec: 20 });
+  });
+});

@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import type { CutTree } from '../storyboard/service.js';
+import { pacingOf } from '../storyboard/pacing.js';
 import type { HighlightRepository } from '../../db/repositories/highlight.repository.js';
 import { createApiTransport, type VideoTransport } from '../analyze/gemini-client.js';
 import { KINDS, SEVERITIES, panelLabels, parseFindings, type FindingsFile } from './findings.js';
@@ -13,19 +14,21 @@ export interface StoryCriticClient {
   review(previewPath: string, prompt: StoryPrompt, model: string): Promise<string>;
 }
 
-const SYSTEM = `You are a film editor reviewing a rough cut of a personal travel / family film. You see the whole cut as one video. \
+const systemPrompt = (hold: number): string => `You are a film editor reviewing a rough cut of a personal travel / family film. You see the whole cut as one video. \
 A small label like "S2·P3" (scene 2, panel 3) is burned into the top-left corner of every panel. Sound: panels whose original \
 sound is wanted play at full volume, all others as a quiet bed; there is no music yet.
 
 Judge the film as a viewer would. Look for:
-- pacing: stretches that drag or rush; static shots held too long (a still image longer than ~3 s without speech or action);
+- pacing: stretches that drag or rush; static shots held too long (a still image longer than ~${hold} s without speech or action);
 - order: shots that break the story's logic or the brief's intent;
 - scene membership: a clip that belongs to the neighbouring scene's event or place;
 - repetition: near-identical shots close together;
 - ending: does it close the way the brief asks;
 - too-long holds and cut-off speech: sentences that are chopped at the start or end of a panel.
 Only report real problems; prefer few, concrete findings over many vague ones. Every proposal must be concrete \
-(new in/out time, a target scene, a panel to drop). Never invent ids: use only the ids in the panel table.`;
+(new in/out time, a target scene, a panel to drop). Never invent ids: use only the ids in the panel table.
+The brief's pacing and notes win over any general rule of thumb above: if the brief asks for short or long shots, judge by that, \
+and never propose a trim only to reach a usual length the brief does not ask for.`;
 
 const SPEECH_MAX = 200;
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -62,7 +65,7 @@ export function buildStoryPrompt(tree: CutTree): StoryPrompt {
     `"proposal": {...optional}}]}.\n${PROPOSAL_FORMAT}\n` +
     'severity: must = clearly breaks the film, should = worth fixing, nit = minor taste. Ids F1, F2, ... must be unique. ' +
     'Refer to panels by panel_id (and moment_id when it is about the clip), to scenes by scene_id. An empty list is a valid answer.';
-  return { system: SYSTEM, user };
+  return { system: systemPrompt(pacingOf(tree.brief).hold_sec[1]), user };
 }
 
 /**

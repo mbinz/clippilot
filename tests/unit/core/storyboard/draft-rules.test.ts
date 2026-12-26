@@ -393,3 +393,23 @@ describe('applyDraft speech_cut warnings (AF2)', () => {
     expect(apply({ intent: 'a', moment_id: m[0] })).toEqual([]);
   });
 });
+
+describe('draftWarnings - too long from the brief pacing', () => {
+  const withPacing = (pacing: object) => ({ ...brief([]), pacing });
+  it('a 4 s static moment: fine by default, too long with max_static_sec 3', () => {
+    expect(draftWarnings(draft(1), [mo(1, { end_sec: 4 })], null)).toEqual([]);
+    const w = draftWarnings(draft(1), [mo(1, { end_sec: 4 })], withPacing({ max_static_sec: 3 }));
+    expect(w).toEqual([expect.objectContaining({ moment_id: 1, type: 'too_long' })]);
+    expect(w[0]!.message).toMatch(/limit 3 s; 20 s with speech or action/);
+  });
+  it('a 10 s static moment is fine with max_static_sec 12', () => {
+    expect(draftWarnings(draft(1), [mo(1, { end_sec: 10 })], withPacing({ max_static_sec: 12 }))).toEqual([]);
+  });
+  it('the action limit comes from max_action_sec and the message carries it', () => {
+    const m = mo(1, { end_sec: 10, speech: 'hello' });
+    expect(draftWarnings(draft(1), [m], null)).toEqual([]);
+    const w = draftWarnings(draft(1), [m], withPacing({ max_action_sec: 6 }));
+    expect(w).toHaveLength(1);
+    expect(w[0]!.message).toMatch(/limit 6 s/);
+  });
+});

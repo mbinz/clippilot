@@ -6,6 +6,7 @@ import type { HighlightRepository } from '../../db/repositories/highlight.reposi
 import { panelLabels } from './findings.js';
 import { TranscriptRepository } from '../../db/repositories/transcript.repository.js';
 import { transcriptSentences } from '../transcribe/speech.js';
+import { pacingOf, type Pacing } from '../storyboard/pacing.js';
 import { renderStrip, stripNote, grabFrame, type FrameGrabber, type StripFrame } from './strips.js';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -103,6 +104,8 @@ export interface CriticContext {
   brief: unknown;
   /** Target vs played length and whether the must-haves made it into the cut; null while the cut has no brief. */
   brief_check: BriefCheck | null;
+  /** Resolved pacing of the brief (defaults where it says nothing); the hold-length numbers the critic judges by. */
+  pacing: Pacing;
   out_dir: string;
   panels: ContextPanel[];
 }
@@ -227,7 +230,7 @@ export async function buildContext(
   } : null;
   const ctx: CriticContext = {
     cut: { id: tree.cut.id, name: tree.cut.name, brief_state: tree.brief_state, totals: tree.totals },
-    brief: tree.brief, brief_check, out_dir: outDir, panels,
+    brief: tree.brief, brief_check, pacing: pacingOf(tree.brief), out_dir: outDir, panels,
   };
   await fs.writeFile(path.join(outDir, 'context.json'), JSON.stringify(ctx, null, 2));
   return ctx;

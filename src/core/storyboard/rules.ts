@@ -1,5 +1,6 @@
 import type { SpeechCut } from '../transcribe/speech.js';
 import type { Brief, Draft } from './schema.js';
+import { DEFAULT_PACING, pacingOf } from './pacing.js';
 
 /** The slice of a moment row (`StoryboardService.listMoments`) the draft rules look at. */
 export interface RuleMoment {
@@ -47,10 +48,10 @@ export interface DraftWarning {
   back_to_back?: boolean;
 }
 
-/** A moment longer than this (played) is too long ... */
-export const MAX_PLAYED_SEC = 8;
+/** Defaults only; the limits in force come from `pacingOf(brief)`. A moment longer than this (played) is too long ... */
+export const MAX_PLAYED_SEC = DEFAULT_PACING.max_static_sec;
 /** ... unless it carries speech or is an action moment, which may run this long. */
-export const MAX_PLAYED_SEC_ACTION = 20;
+export const MAX_PLAYED_SEC_ACTION = DEFAULT_PACING.max_action_sec;
 const ACTION_CHANGE = 0.03;
 const ACTION_CAMERA = 2;
 
@@ -70,6 +71,7 @@ const isAction = (m: RuleMoment): boolean => m.role === 'action'
 export function draftWarnings(draft: Draft, moments: RuleMoment[], brief: Brief | null): DraftWarning[] {
   const byId = new Map(moments.map((m) => [m.id, m]));
   const mustHave = new Set((brief?.must_have ?? []).flatMap((h) => (h.moment_id === undefined ? [] : [h.moment_id])));
+  const pacing = pacingOf(brief);
   const warnings: DraftWarning[] = [];
   draft.scenes.forEach((scene, si) => scene.panels.forEach((panel, pi) => {
     const m = panel.moment_id === undefined ? undefined : byId.get(panel.moment_id);
@@ -101,9 +103,9 @@ export function draftWarnings(draft: Draft, moments: RuleMoment[], brief: Brief 
 
     const played = (m.end_sec - m.start_sec) / m.speed;
     const exempt = !!m.speech?.trim() || isAction(m);
-    const limit = exempt ? MAX_PLAYED_SEC_ACTION : MAX_PLAYED_SEC;
+    const limit = exempt ? pacing.max_action_sec : pacing.max_static_sec;
     if (played > limit + 1e-9) {
-      add('too_long', `Moment ${m.id} plays ${Math.round(played * 10) / 10} s (limit ${limit} s${exempt ? '' : `; ${MAX_PLAYED_SEC_ACTION} s with speech or action`})`);
+      add('too_long', `Moment ${m.id} plays ${Math.round(played * 10) / 10} s (limit ${limit} s${exempt ? '' : `; ${pacing.max_action_sec} s with speech or action`})`);
     }
   }));
   warnings.push(...similarRepeats(draft, byId));
