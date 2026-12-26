@@ -91,7 +91,7 @@ afterEach(async () => {
 describe('critic is registered in the program', () => {
   it('createProgram has the critic group with all verbs', () => {
     const critic = createProgram().commands.find((c) => c.name() === 'critic')!;
-    expect(critic.commands.map((c) => c.name()).sort()).toEqual(['context', 'list', 'resolve', 'save', 'show', 'story', 'summary']);
+    expect(critic.commands.map((c) => c.name()).sort()).toEqual(['context', 'continuity', 'list', 'resolve', 'save', 'show', 'story', 'summary']);
   });
 });
 
@@ -217,5 +217,26 @@ describe('critic story [D-11]', () => {
     if (prev !== undefined) process.env['GEMINI_API_KEY'] = prev;
     expect(process.exitCode).toBe(1);
     expect(errs.join('\n')).toMatch(/API key/);
+  });
+});
+
+describe('critic continuity (AF4)', () => {
+  const fakeRender: CriticInject['render'] = async (args) => { fs.writeFileSync(args[args.length - 1]!, 'mp4'); };
+  const answer = () => JSON.stringify({ findings: [{ id: 'C1', severity: 'should', kind: 'reorder', panel_id: ids.p2, message: 'jump' }] });
+
+  it('without --yes prints an estimate, exits 2 and does not call the model', async () => {
+    const client = { review: vi.fn(async () => answer()) };
+    const r = await run({ client, render: fakeRender }, 'continuity', '--json');
+    expect(process.exitCode).toBe(2);
+    expect(client.review).not.toHaveBeenCalled();
+    expect(r.estimate_usd).toBeGreaterThan(0);
+  });
+
+  it('with --yes saves the findings as critic "continuity"', async () => {
+    const client = { review: vi.fn(async () => answer()) };
+    const r = await run({ client, render: fakeRender }, 'continuity', '--yes', '--round', '2', '--json');
+    expect(r).toMatchObject({ round: 2, findings: 1 });
+    const stored = await run({}, 'show', r.file, '--json');
+    expect(stored).toMatchObject({ critic: 'continuity', cut_id: ids.cut, round: 2 });
   });
 });

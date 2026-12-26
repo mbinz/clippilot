@@ -30,7 +30,10 @@ export const MAX_DESCRIPTION = 300;
 export const MIN_CUT_PART_SEC = 1;
 const SPEEDS = [1, 0.5, 0.25];
 
-export type PanelClip = Pick<Clip, 'id' | 'file_path' | 'proxy_path' | 'duration_sec' | 'fps' | 'resolution' | 'hidden'>;
+export type PanelClip = Pick<Clip, 'id' | 'file_path' | 'proxy_path' | 'duration_sec' | 'fps' | 'resolution' | 'hidden' | 'recorded_at'> & {
+  /** Name of the clip's own event (null = none); the continuity critic compares it with the scene's. */
+  event_name: string | null;
+};
 
 /** What is said inside a moment (null when its clip has no transcript) and whether the moment cuts a sentence. */
 export interface MomentSpeech {
@@ -389,7 +392,7 @@ export class StoryboardService {
       if (cid === null) return null;
       if (!clipCache.has(cid)) {
         clipCache.set(cid, this.db.prepare(
-          'SELECT id, file_path, proxy_path, duration_sec, fps, resolution, hidden FROM clips WHERE id = ?',
+          'SELECT c.id, c.file_path, c.proxy_path, c.duration_sec, c.fps, c.resolution, c.hidden, c.recorded_at, e.name AS event_name FROM clips c LEFT JOIN events e ON e.id = c.event_id WHERE c.id = ?',
         ).get(cid) as PanelClip);
       }
       return clipCache.get(cid)!;

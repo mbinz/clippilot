@@ -11,6 +11,7 @@ import { loadConfig } from '../../core/config/manager.js';
 import { StoryboardService } from '../../core/storyboard/service.js';
 import { ReviewStore, RESOLUTIONS, panelLabels, parseFindings, type Resolution } from '../../core/critic/findings.js';
 import { buildContext } from '../../core/critic/context.js';
+import { buildContinuityPrompt, runContinuityCritic } from '../../core/critic/continuity-critic.js';
 import { buildStoryPrompt, createGeminiStoryClient, runStoryCritic, type StoryCriticClient } from '../../core/critic/story-critic.js';
 import { estimateCost, previewDuration, previewSegments, renderPreview, type FfmpegRunner } from '../../core/critic/preview.js';
 import { resolveProject } from './resolve-project.js';
@@ -148,8 +149,10 @@ export function registerCriticCommands(parent: Command, inject: CriticInject = {
       print(await buildContext(c.svc, c.hl, cutIdOf(c, o.cut, o.project), path.resolve(o.out), { db: c.db }));
     }));
 
-  critic.command('story')
-    .description('Story critic: render a 480p preview of the cut and have gemini-3.1-pro-preview review it. Without --yes only prints the cost estimate (exit 2)')
+  for (const kind of ['story', 'continuity'] as const) {
+  const isStory = kind === 'story';
+  critic.command(kind)
+    .description((isStory ? 'Story critic' : 'Continuity critic') + ': render a 480p preview of the cut and have gemini-3.1-pro-preview review it. Without --yes only prints the cost estimate (exit 2)')
     .option(...cutOpt).option(...projectOpt)
     .option('--yes', 'Spend the money: upload the preview and run the review', false)
     .option('--round <n>', 'Review round recorded in the findings', '1')
@@ -164,7 +167,7 @@ export function registerCriticCommands(parent: Command, inject: CriticInject = {
       });
       const previewPath = path.join(resolveClippilotDir(c.base), 'previews', `cut-${cutId}.mp4`);
       await renderPreview(segs, previewPath, inject.render);
-      const prompt = buildStoryPrompt(tree);
+      const prompt = isStory ? buildStoryPrompt(tree) : buildContinuityPrompt(tree);
       const duration = previewDuration(segs);
       const est = estimateCost({ duration_sec: duration, prompt_chars: prompt.system.length + prompt.user.length });
       const config = await loadConfig(c.base);
@@ -184,12 +187,12 @@ export function registerCriticCommands(parent: Command, inject: CriticInject = {
       if (!Number.isInteger(round) || round < 1) throw new Error(`Invalid round "${o.round}"`);
       let findings;
       try {
-        findings = await runStoryCritic({ client, model: config.story_critic_model, preview: previewPath, tree, hl: c.hl, round });
+        findings = await (isStory ? runStoryCritic : runContinuityCritic)({ client, model: config.story_critic_model, preview: previewPath, tree, hl: c.hl, round });
       } catch (e) {
         const err = e as { status?: number; code?: number; message?: string };
         const msg = err.message ?? String(e);
         if (err.status === 404 || err.code === 404 || /\b404\b|not found|no longer available/i.test(msg)) {
-          throw new Error(`Story critic model "${config.story_critic_model}" was not found or is unavailable (${msg}). Set another model with story_critic_model in the config (clippilot config set story_critic_model <model>).`);
+          throw new Error(`${isStory ? 'Story' : 'Continuity'} critic model "${config.story_critic_model}" was not found or is unavailable (${msg}). Set another model with story_critic_model in the config (clippilot config set story_critic_model <model>).`);
         }
         throw e;
       }
@@ -198,4 +201,5 @@ export function registerCriticCommands(parent: Command, inject: CriticInject = {
       if (o.json) print(result);
       else console.log(`Saved ${saved.file}: ${result.findings} findings (${result.protected} protected)`);
     }));
+  }
 }

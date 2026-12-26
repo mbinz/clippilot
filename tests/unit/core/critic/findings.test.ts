@@ -40,6 +40,10 @@ describe('findings schema [D-12]', () => {
     expect(FindingsFileSchema.safeParse(file([finding(o)])).success).toBe(false);
   });
 
+  it('accepts a continuity findings file', () => {
+    expect(FindingsFileSchema.safeParse(file([], { critic: 'continuity' })).success).toBe(true);
+  });
+
   it('rejects an unknown critic and round 0', () => {
     expect(FindingsFileSchema.safeParse(file([], { critic: 'x' })).success).toBe(false);
     expect(FindingsFileSchema.safeParse(file([], { round: 0 })).success).toBe(false);
@@ -126,6 +130,14 @@ describe('ReviewStore', () => {
     expect(store.list().map((x) => x.file)).toEqual([b.file, a.file]);
     expect(store.list(2)).toEqual([]);
     expect(store.list(1)).toHaveLength(2);
+  });
+
+  it('lists and summarises a continuity findings file next to the others', () => {
+    const store = new ReviewStore(dir);
+    const c = store.save(parsed({ critic: 'continuity', round: 1 }, [finding({ id: 'c1', severity: 'should', kind: 'reorder' })]), new Date('2026-11-25T10:00:00Z'));
+    expect(c.file).toMatch(/-continuity-r1\.json$/);
+    expect(store.list(1).map((x) => x.file)).toEqual([c.file]);
+    expect(store.summary(1)[0]).toMatchObject({ round: 1, findings: 1, by_severity: { should: 1 } });
   });
 
   it('never overwrites a file saved within the same second', () => {

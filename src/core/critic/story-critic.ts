@@ -1,9 +1,9 @@
 import { GoogleGenAI } from '@google/genai';
-import type { CutTree } from '../storyboard/service.js';
+import type { CutTree, MomentWithSpeech, PanelNode, SceneNode } from '../storyboard/service.js';
 import { pacingOf } from '../storyboard/pacing.js';
 import type { HighlightRepository } from '../../db/repositories/highlight.repository.js';
 import { createApiTransport, type VideoTransport } from '../analyze/gemini-client.js';
-import { KINDS, SEVERITIES, panelLabels, parseFindings, type FindingsFile } from './findings.js';
+import { CRITICS, KINDS, SEVERITIES, panelLabels, parseFindings, type FindingsFile } from './findings.js';
 
 const MAX_ATTEMPTS = 3;
 
@@ -43,11 +43,11 @@ const PROPOSAL_FORMAT = `"proposal" is an optional object, fixed per kind (all t
 - cut_out: {"from": <clip s>, "to": <clip s>} (remove the middle part; both inside the panel's in/out)
 - other: no proposal`;
 
-/** Brief + panel table (label, ids, scene, clip in/out, speed, preview start, speech, intent) + the output format; the video is attached separately. */
-export function buildStoryPrompt(tree: CutTree): StoryPrompt {
+/** One row per panel: label | ids | scene | clip in/out, speed, preview start | description, speech | `extra` | intent. Shared by the story and continuity critics. */
+export function panelTable(tree: CutTree, extra?: (p: PanelNode, m: MomentWithSpeech | null, s: SceneNode) => string): string[] {
   const labels = panelLabels(tree);
   let t = 0;
-  const rows = tree.scenes.flatMap((s) => s.panels.map((p) => {
+  return tree.scenes.flatMap((s) => s.panels.map((p) => {
     const m = p.state === 'filled' ? p.moment : p.candidates[0] ?? null;
     let what = 'gap (not in the video)';
     if (m) {
@@ -55,16 +55,23 @@ export function buildStoryPrompt(tree: CutTree): StoryPrompt {
       what = `moment ${m.id} | clip ${m.clip_id} in ${m.start_sec} out ${m.end_sec} s (clip time) speed ${m.speed} | preview ${r1(t).toFixed(1)} s | ${m.description}${speech}`;
       t += (m.end_sec - m.start_sec) / m.speed;
     }
-    return `${labels.get(p.id)} | panel ${p.id} | scene ${s.id} "${s.name}" | ${what} | intent: ${p.intent}`;
+    const more = extra ? extra(p, m, s) : '';
+    return `${labels.get(p.id)} | panel ${p.id} | scene ${s.id} "${s.name}" | ${what}${more} | intent: ${p.intent}`;
   }));
+}
+
+/** The answer-format paragraph shared by the story and continuity critics. */
+export const ANSWER_FORMAT = `Answer with JSON only: {"findings": [{"id": "F1", "severity": "${SEVERITIES.join('|')}", "kind": "${KINDS.join('|')}", ` +
+  `"panel_id": <number, optional>, "moment_id": <number, optional>, "scene_id": <number, optional>, "message": "what is wrong", ` +
+  `"proposal": {...optional}}]}.\n${PROPOSAL_FORMAT}\n` +
+  'severity: must = clearly breaks the film, should = worth fixing, nit = minor taste. Ids F1, F2, ... must be unique. ' +
+  'Refer to panels by panel_id (and moment_id when it is about the clip), to scenes by scene_id. An empty list is a valid answer.';
+
+/** Brief + panel table (label, ids, scene, clip in/out, speed, preview start, speech, intent) + the output format; the video is attached separately. */
+export function buildStoryPrompt(tree: CutTree): StoryPrompt {
   const user = `Brief:\n${JSON.stringify(tree.brief ?? {}, null, 2)}\n\n` +
     `Panels in order (label | ids | clip in/out in clip seconds, speed, start time in the preview | description | speech said in it, when there is a transcript | intent). ` +
-    `Use the speech to place trims on sentence boundaries:\n${rows.join('\n')}\n\n` +
-    `Answer with JSON only: {"findings": [{"id": "F1", "severity": "${SEVERITIES.join('|')}", "kind": "${KINDS.join('|')}", ` +
-    `"panel_id": <number, optional>, "moment_id": <number, optional>, "scene_id": <number, optional>, "message": "what is wrong", ` +
-    `"proposal": {...optional}}]}.\n${PROPOSAL_FORMAT}\n` +
-    'severity: must = clearly breaks the film, should = worth fixing, nit = minor taste. Ids F1, F2, ... must be unique. ' +
-    'Refer to panels by panel_id (and moment_id when it is about the clip), to scenes by scene_id. An empty list is a valid answer.';
+    `Use the speech to place trims on sentence boundaries:\n${panelTable(tree).join('\n')}\n\n${ANSWER_FORMAT}`;
   return { system: systemPrompt(pacingOf(tree.brief).hold_sec[1]), user };
 }
 
@@ -72,21 +79,27 @@ export function buildStoryPrompt(tree: CutTree): StoryPrompt {
  * Ask the model for findings on the cut's preview; the answer is validated like `critic save` (schema, ids exist in the cut,
  * protected recomputed). Malformed or invalid answers are retried up to 3 times; API errors are not.
  */
-export async function runStoryCritic(o: {
+export async function runCritic(o: {
+  critic: (typeof CRITICS)[number]; label: string; prompt: StoryPrompt;
   client: StoryCriticClient; model: string; preview: string; tree: CutTree; hl: HighlightRepository; round: number;
 }): Promise<FindingsFile> {
-  const prompt = buildStoryPrompt(o.tree);
   let last: string[] = [];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const text = await o.client.review(o.preview, prompt, o.model);
+    const text = await o.client.review(o.preview, o.prompt, o.model);
     let raw: unknown;
     try { raw = JSON.parse(text); } catch (err) { last = [`not valid JSON: ${(err as Error).message}`]; continue; }
     const findings = Array.isArray(raw) ? raw : (raw as { findings?: unknown })?.findings;
-    const r = parseFindings({ critic: 'story', cut_id: o.tree.cut.id, round: o.round, findings }, o.tree, o.hl);
+    const r = parseFindings({ critic: o.critic, cut_id: o.tree.cut.id, round: o.round, findings }, o.tree, o.hl);
     if (r.file) return r.file;
     last = r.errors;
   }
-  throw new Error(`Story critic answer was invalid after ${MAX_ATTEMPTS} attempts: ${last.join('; ')}`);
+  throw new Error(`${o.label} answer was invalid after ${MAX_ATTEMPTS} attempts: ${last.join('; ')}`);
+}
+
+export async function runStoryCritic(o: {
+  client: StoryCriticClient; model: string; preview: string; tree: CutTree; hl: HighlightRepository; round: number;
+}): Promise<FindingsFile> {
+  return runCritic({ ...o, critic: 'story', label: 'Story critic', prompt: buildStoryPrompt(o.tree) });
 }
 
 export interface GeminiStoryDeps {

@@ -5,7 +5,7 @@ import type { CutTree } from '../storyboard/service.js';
 import type { HighlightRepository } from '../../db/repositories/highlight.repository.js';
 import { formatIssues } from '../storyboard/schema.js';
 
-export const CRITICS = ['cut', 'story'] as const;
+export const CRITICS = ['cut', 'story', 'continuity'] as const;
 export const SEVERITIES = ['must', 'should', 'nit'] as const;
 export const KINDS = ['trim', 'replace', 'remove', 'reorder', 'move_scene', 'speed', 'cut_out', 'other'] as const;
 export const RESOLUTIONS = ['applied', 'skipped', 'protected'] as const;
