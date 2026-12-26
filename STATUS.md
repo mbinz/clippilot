@@ -86,6 +86,9 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   smoothness in Safari is the user's check. Limit: a jump (strip click / ← →) to a shot that isn't cued still
   loads + seeks; a not-yet-cued very short shot (< load time) can hold the previous frame briefly
 - [ ] Safari pass of the trimmed board (scene + panel drag by hand, sound/loop sync, portrait clips, Watch) — now due
+- [ ] **Board: delete a panel directly** (user feedback 2026-12-26, Portugal v2): deleting a panel is hidden behind the
+  "⋯" menu, which is not intuitive. It should be one direct action (e.g. a visible delete on the panel / Delete key),
+  undoable as before. Recorded only, not specced yet
 - [x] **Learning from edits** L1 who made each edit (`operations.actor`, `--ai` on scene/panel verbs) — done 2026-11-25,
   ahead of L0 so this week's board edits are recorded
 - [ ] **Learning from edits, part 1b** — L0 instructions in one folder. Note: skills aren't in the repo (only
