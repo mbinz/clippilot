@@ -11,7 +11,13 @@ letters belong to that theme. Old codes (M3, "roadmap item 2b", T1, W1, …) onl
 v0.3 in use on the Arrifana cut (Safari). Draft quality is built: transcript, jitter + shakes, draft rules, cut critic,
 story critic, review loop. Board editing BE1–BE5 built (1451 tests). Post-production tools (`resolve-prep`) live in
 `~/dev/clippilot-post`. Projects: `~/Video/ClipPilot Arrifana` (main test cut), `~/Video/ClipPilot Odeceixe`
-(analysed, no brief yet), `~/Video/Portugal` (full trip, not ingested yet).
+(analysed, no brief yet), `~/Video/Portugal` (full trip: 471 clips analysed, cut Main 192 panels, v2 planned).
+
+**2026-12-26 product vs. video split:** the Portugal film is made with a frozen tool. The global `clippilot` links to
+`~/dev/clippilot-portugal-tool` (detached worktree at tag `portugal-tool` = ef7e00f), not to this checkout, so work on
+`main` doesn't change it. Video sessions run in `~/Video/Portugal` (its `CLAUDE.md`: CLI + skills only, never edit the
+product); limits found there go to `~/Video/Portugal/LIMITATIONS.md` and come back here as Proposals when picked up.
+Skills in `~/.claude/skills/` are still live, not frozen (L0).
 
 **2026-12-20 back to basics:** pitch + three key features in the [PRD](PRD.md#goal-north-star); the board is trimmed to
 **watch, swap, reorder**; the agent's gaps get fixed in the agent — [spec](docs/specs/board-views.md).
