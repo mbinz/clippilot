@@ -48,6 +48,10 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   `moments list --json`, `similar_in_scene` in critic context, clippilot + cut-critic skills say look similarity, not
   `dup_group`, is the signal. Checked on a Portugal copy (539 of 588 moments have similar takes); 1450 tests —
   [spec](docs/specs/similar-moments.md). The user's Portugal cut is cleaned up separately
+- [x] **Agent fixes** AF3 pacing from the brief — done 2026-12-26: optional `brief.pacing {hold_sec, max_static_sec,
+  max_action_sec}`; `too_long`, story critic prompt and `critic context` (`pacing`) use it, defaults 2–3 / 8 / 20 s only
+  fill gaps; clippilot + cut-critic skills say "the brief wins" (1468 tests) — [spec](docs/specs/agent-fixes.md).
+  Deferred: no "too short" check (critics only flag too long); analysis moments stay 2–8 s
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar
   group; re-draft untouched panels on request — grill/spec per item
 - [ ] **Lissabon end to end** (replaces Odeceixe, 2026-12-20) — fresh, never-reviewed material: `~/Video/ClipPilot
