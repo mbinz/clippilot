@@ -148,3 +148,52 @@ trim and widen.
 - critic context test: `pacing` present and resolved.
 
 **Done when:** all of the above green, `npm run typecheck && npm run test:all` green.
+
+## AF4 — Continuity critic (2026-12-26)
+
+**Why:** the cut critic judges single panels from stills, and the story critic judges pacing, order and scene membership.
+Nobody checks that the film holds together from shot to shot. This matters more with fast multi-angle montages (Portugal
+v2: 296 panels, many ~1 s). User decisions (2026-12-26): a **separate** critic; it checks all four areas below;
+its findings work like the other critics' (concrete proposals, the review loop applies must / should as AI edits, every
+edit undoable).
+
+**What it checks** (system prompt, in this order):
+1. **Story logic:** within a scene, time runs forward unless the brief wants otherwise (before → after: dry → wet after
+   swimming, day → sunset, arriving → leaving, sandcastle built → finished). Uses the panels' recording times.
+2. **People & look:** within a scene the same people keep the same clothes, hair, wet / dry, and weather and light
+   match. A shot from another day that looks wrong in the scene is reported.
+3. **Cut matching:** across each cut, screen direction of movement and gaze fit, match on action works, no jarring axis
+   jump or jump cut (the same framing with a small time skip). This matters most in fast montages of the same action.
+4. **Thread:** each scene leads into the next. Chapter and scene transitions, no loose ends, people do not appear out
+   of nowhere.
+The brief wins: a deliberate order from the brief (e.g. an ending moved out of date order, a prolog of landscapes from
+the whole trip) is not a continuity break. Only report real breaks a viewer would notice. Prefer few, concrete findings.
+
+**Behaviour:**
+- `CRITICS` gets `'continuity'`. Findings files, `critic show | resolve | summary | list` work for it unchanged.
+- `src/core/critic/continuity-critic.ts`: `buildContinuityPrompt(tree, …)` returns `{system, user}`. The user part is
+  the brief plus the same panel table as the story critic, plus each panel's **recording time** (the clip's
+  `recorded_at` + the moment's in point, ISO local time, or `unknown`) and the clip's event. Share the panel-table code
+  with `buildStoryPrompt` instead of copying it. The story prompt output must stay byte-identical (its tests stay
+  unchanged). The answer format and `PROPOSAL_FORMAT` are the same as the story critic's.
+- Running it: share the run loop (validate with `parseFindings`, up to 3 attempts) and the Gemini client with the story
+  critic. Generalise `runStoryCritic` into a runner that takes the critic name and the prompt, and keep
+  `runStoryCritic`'s behaviour.
+- CLI `clippilot critic continuity [--cut <id>] [--yes] [--round <n>] [--json]`: same flow as `critic story`. It renders
+  or reuses the preview, prints the cost estimate and exits 2 without `--yes`, and with `--yes` uploads, reviews and
+  saves the findings file. Same model config (`story_critic_model`).
+
+**Tests first:**
+- `tests/unit/core/critic/continuity-critic.test.ts`: the prompt names the four checks and "the brief wins"; the panel
+  table carries the recording time (and `unknown` without one) and the event; the brief is included. The runner saves
+  `critic: 'continuity'`, retries invalid JSON / invalid ids, and gives up after 3 attempts (fake client, as in the story
+  critic tests).
+- `findings` tests: a `continuity` findings file parses and is listed and summarised.
+- CLI test (if the story command has one, mirror it): without `--yes` it exits 2 with an estimate.
+- The story critic tests stay unchanged and green.
+
+**Skill (outside the repo, done by the planner):** the review-loop skill runs the continuity critic in round 1 and the
+final round, next to the story critic. One cost OK covers both. Merge rule: conflicting order proposals → the smaller
+change.
+
+**Done when:** all of the above green, `npm run typecheck && npm run test:all` green.
