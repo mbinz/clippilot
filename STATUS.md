@@ -52,6 +52,10 @@ Order agreed 2026-12-20. Each line: theme — what — spec.
   max_action_sec}`; `too_long`, story critic prompt and `critic context` (`pacing`) use it, defaults 2–3 / 8 / 20 s only
   fill gaps; clippilot + cut-critic skills say "the brief wins" (1468 tests) — [spec](docs/specs/agent-fixes.md).
   Deferred: no "too short" check (critics only flag too long); analysis moments stay 2–8 s
+- [x] **Agent fixes** AF4 continuity critic — done 2026-12-26: `clippilot critic continuity` (Gemini, whole preview
+  like the story critic; shared panel table / run loop / client) checks story logic, people & look, cut matching and the
+  thread; the panel table adds recording time + the clip's event; review-loop skill runs it in round 1 + the last round
+  under one cost OK (1476 tests) — [spec](docs/specs/agent-fixes.md). Not yet run on a real cut (no money spent)
 - [ ] **Agent fixes** next: usability triage `usable | fixable | unusable` in `analyze`; ★ as a rule within a similar
   group; re-draft untouched panels on request — grill/spec per item
 - [ ] **Lissabon end to end** (replaces Odeceixe, 2026-12-20) — fresh, never-reviewed material: `~/Video/ClipPilot
