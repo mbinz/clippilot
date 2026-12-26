@@ -111,3 +111,40 @@ The skill's "Draft warnings" paragraph gets one sentence on it (done by the plan
 **Tests first** (`tests/unit/core/storyboard/draft-rules.test.ts`): sentence crossing start / end / both → warning
 with the right side; sentence fully inside or outside → none; a panel trim that makes the cut disappear → none, one
 that creates it → warning; protected moment → none; moment without transcript → none.
+
+## AF3 — Pacing from the brief (2026-12-26)
+
+**Why:** the hold-length rules are fixed numbers in five places (cut critic skill "2–3 s", story critic prompt "~3 s",
+draft warning `too_long` 8 s / 20 s, clippilot skill "aim for 2–3 s", analysis 2–8 s moments). They compete with the
+brief: Portugal Main asked for "1,5–3 s" montages and came out at 3.6 s per panel. The user wants to prompt "rather
+short" or "rather long" per cut, and no critic may override that. Decision (user, 2026-12-26): **the brief wins, the
+current numbers are only the default** when the brief says nothing. Analysis moment lengths (2–8 s) stay; drafts can
+trim and widen.
+
+**Behaviour:**
+- `BriefSchema` gets an optional `pacing: { hold_sec?: [min, max], max_static_sec?, max_action_sec? }` (all played
+  seconds, > 0, `min <= max`). `hold_sec` = typical length of a static / silent shot; `max_static_sec` = a static /
+  silent shot longer than this is too long; `max_action_sec` = the same for speech / action moments.
+- `pacingOf(brief | null)` in `src/core/storyboard/pacing.ts` fills the gaps with the defaults: `hold_sec [2, 3]`,
+  `max_static_sec 8`, `max_action_sec 20` (the old `MAX_PLAYED_SEC` / `MAX_PLAYED_SEC_ACTION`, which become the
+  defaults there).
+- `draftWarnings` `too_long` uses `pacingOf(brief)`: limits and the message ("limit X s; Y s with speech or action")
+  come from the brief.
+- Story critic: the system prompt's hold rule takes its number from `pacingOf(tree.brief)` (`hold_sec[1]`, "a still
+  image longer than ~X s without speech or action") and says the brief's pacing and notes win over any general rule
+  of thumb; it never proposes a trim only to reach a "usual" length the brief does not ask for.
+- `critic context` output gets top-level `pacing` (the resolved values) so the cut critic reads its numbers there.
+- Skills (outside the repo, done by the planner): cut-critic rule 1 and the clippilot length rule read `pacing` /
+  the brief instead of fixed numbers; the brief format in the clippilot skill lists `pacing`.
+
+**Tests first:**
+- `tests/unit/core/storyboard/pacing.test.ts`: no brief / no pacing → defaults; partial pacing → the rest defaulted;
+  schema rejects `min > max`, zero / negative values; a brief without `pacing` still parses.
+- `draft-rules.test.ts`: a 4 s static moment → no `too_long` by default, `too_long` with `max_static_sec: 3`; a 10 s
+  static moment → none with `max_static_sec: 12`; action limit from `max_action_sec`; message carries the brief's
+  numbers.
+- `story-critic.test.ts`: prompt carries "~3 s" without pacing, "~1.5 s" with `hold_sec [0.8, 1.5]`, and the
+  "brief wins" sentence.
+- critic context test: `pacing` present and resolved.
+
+**Done when:** all of the above green, `npm run typecheck && npm run test:all` green.
